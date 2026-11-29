@@ -275,6 +275,163 @@ pub fn decision_node_json(game: &mut PostFlopGame, starting_pot: i32) -> Value {
     })
 }
 
+fn side_name(player: usize) -> &'static str {
+    if player == 0 {
+        "oop"
+    } else {
+        "ip"
+    }
+}
+
+/// Every hand of `player` at the current node as `[reach, equity]`, or null when it doesn't get
+/// here (the same cut as [`decision_node_json`]). Equity is against the other player's range at
+/// the node, so for the player who isn't to act it's against the range the decision is made with.
+pub fn range_json(game: &mut PostFlopGame, player: usize) -> Vec<Value> {
+    game.cache_normalized_weights();
+    let reach = game.weights(player).to_vec();
+    let combos = game.normalized_weights(player).to_vec();
+    let equity = game.equity(player);
+    (0..reach.len())
+        .map(|h| {
+            if combos[h] <= 0.0 || reach[h] <= 1e-4 {
+                Value::Null
+            } else {
+                json!([round(reach[h] as f64, 3), round(equity[h] as f64, 3)])
+            }
+        })
+        .collect()
+}
+
+/// How far the hands at the current decision are from their own best play, on average (weighted by
+/// the combos that get here), as a share of the pot. Every action a hand mixes is worth the same
+/// once a solve has settled, so this is about zero there, and large on lines the solve rarely
+/// reached. Needs the normalized weights cached.
+fn unsettled(game: &PostFlopGame, pot: i32) -> f64 {
+    let player = game.current_player();
+    let n_hands = game.private_cards(player).len();
+    let n_actions = game.available_actions().len();
+    let strategy = game.strategy();
+    let ev = game.expected_values_detail(player);
+    let combos = game.normalized_weights(player);
+    let (mut total, mut weight) = (0.0f64, 0.0f64);
+    for h in 0..n_hands {
+        let w = combos[h] as f64;
+        if w <= 0.0 {
+            continue;
+        }
+        let mut best = f64::NEG_INFINITY;
+        let mut mix = 0.0;
+        for a in 0..n_actions {
+            let e = ev[a * n_hands + h] as f64;
+            best = best.max(e);
+            mix += strategy[a * n_hands + h] as f64 * e;
+        }
+        total += w * (best - mix).max(0.0);
+        weight += w;
+    }
+    if weight > 0.0 && pot > 0 {
+        total / weight / pot as f64
+    } else {
+        0.0
+    }
+}
+
+/// How the player who answers an action plays, at the node right after it: `{type: "decision",
+/// player, pot_bb, to_call_bb, actions, freq, hands, unsettled, called}`, or `{type: "chance"}` or
+/// `{type: "terminal"}` when nobody decides next on this street. `hands` is their strategy for
+/// every hand (null for hands that don't get here), in the order of their private cards.
+/// `called` is the equity of every hand of `actor` (who took the action) against the range that
+/// calls it, null for hands that never take it; it's there when calling is one of the answers.
+fn answer_json(game: &mut PostFlopGame, starting_pot: i32, actor: usize) -> Value {
+    if game.is_terminal_node() {
+        return json!({ "type": "terminal" });
+    }
+    if game.is_chance_node() {
+        return json!({ "type": "chance" });
+    }
+    let player = game.current_player();
+    let street = street_bets(game);
+    game.cache_normalized_weights();
+    let total = game.total_bet_amount();
+    let pot = starting_pot + total[0] + total[1];
+    let actions = game.available_actions();
+    let n_hands = game.private_cards(player).len();
+    let strategy = game.strategy();
+    let reach = game.weights(player).to_vec();
+    let hands: Vec<Value> = (0..n_hands)
+        .map(|h| {
+            if reach[h] <= 1e-4 {
+                Value::Null
+            } else {
+                json!((0..actions.len()).map(|a| round(strategy[a * n_hands + h] as f64, 3)).collect::<Vec<_>>())
+            }
+        })
+        .collect();
+    let mut out = json!({
+        "type": "decision",
+        "player": side_name(player),
+        "pot_bb": bb(pot),
+        "to_call_bb": bb((street[player ^ 1] - street[player]).max(0)),
+        "actions": actions.iter().map(|a| action_json(a, pot, street, player)).collect::<Vec<_>>(),
+        "freq": range_frequencies(game),
+        "hands": hands,
+        "unsettled": round(unsettled(game, pot), 3),
+    });
+    if let Some(call) = actions.iter().position(|a| matches!(a, Action::Call)) {
+        // After the call the actor's equity is against the calling range, on every runout left.
+        game.play(call);
+        game.cache_normalized_weights();
+        let equity = game.equity(actor);
+        let combos = game.normalized_weights(actor);
+        out["called"] = json!(equity
+            .iter()
+            .zip(combos)
+            .map(|(&e, &w)| if w > 0.0 { json!(round(e as f64, 3)) } else { Value::Null })
+            .collect::<Vec<_>>());
+    }
+    out
+}
+
+/// What the review coach needs at a decision: the node as [`decision_node_json`] gives it, with
+/// `combos` and `board` (the solve's `board` as given, plus the cards dealt on the way), plus
+/// `other` (the other player's range there: `{player, combos, hands}` with `[reach, equity]` per
+/// hand) and `answers` (for each action, how the other player answers it: see [`answer_json`]).
+/// Leaves the game at the node.
+pub fn coach_json(game: &mut PostFlopGame, starting_pot: i32, board: &str, history: &[usize]) -> Result<Value, String> {
+    let actors = locks::navigate(game, history)?;
+    if game.is_terminal_node() || game.is_chance_node() {
+        return Err("The coach explains decisions, and the hand has no decision at this point.".into());
+    }
+    let mut board = board.to_string();
+    for (&step, actor) in history.iter().zip(&actors) {
+        if actor.is_none() {
+            board.push_str(&card_to_string(step as u8)?);
+        }
+    }
+    let hero = game.current_player();
+    let villain = hero ^ 1;
+    let mut node = decision_node_json(game, starting_pot);
+    node["combos"] = json!(holes_to_strings(game.private_cards(hero))?);
+    node["board"] = json!(board);
+    node["other"] = json!({
+        "player": side_name(villain),
+        "combos": holes_to_strings(game.private_cards(villain))?,
+        "hands": range_json(game, villain),
+    });
+    let n_actions = game.available_actions().len();
+    let mut path = history.to_vec();
+    let mut answers = Vec::with_capacity(n_actions);
+    for a in 0..n_actions {
+        path.push(a);
+        locks::navigate(game, &path)?;
+        answers.push(answer_json(game, starting_pot, hero));
+        path.pop();
+    }
+    node["answers"] = json!(answers);
+    locks::navigate(game, history)?;
+    Ok(node)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,6 +466,61 @@ mod tests {
         let node = decision_node_json(&mut game, pot);
         let ev = node["ev_bb"][0].as_f64().unwrap();
         assert!((ev - 9.5).abs() < 0.05, "AA's EV {ev}");
+    }
+
+    /// The coach gets the other player's range with its equity, and how they answer each action,
+    /// with the bettor's equity against the hands that call.
+    #[test]
+    fn coach_answers_and_called_equity() {
+        // On this river AA is ahead of KK and 66 behind: OOP bets AA for value and 66 as a bluff.
+        let spot = Spot {
+            id: String::new(),
+            pot_bb: 10.0,
+            stack_bb: 50.0,
+            ranges: Ranges { oop: "AA,66".into(), ip: "KK".into() },
+            bets: Bets { flop: street("50%"), turn: street("50%"), river: street("50%") },
+            rake: Rake::default(),
+        };
+        let (mut game, pot) = build_game(&spot, "Qs7d2c5h3s").unwrap();
+        game.allocate_memory(false);
+        solve(&mut game, 300, 0.0, false);
+        let node = coach_json(&mut game, pot, "Qs7d2c5h3s", &[]).unwrap();
+        assert_eq!(node["player"], "oop");
+        assert_eq!(node["board"], "Qs7d2c5h3s");
+        let combos: Vec<&str> = node["combos"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+        let other = &node["other"];
+        assert_eq!(other["player"], "ip");
+        // KK beats the six 66 combos and loses to the six AA combos.
+        for h in other["hands"].as_array().unwrap() {
+            assert!((h[1].as_f64().unwrap() - 0.5).abs() < 1e-3, "KK's equity {h}");
+        }
+        let actions = node["actions"].as_array().unwrap();
+        let bet = actions.iter().position(|a| a["type"] == "bet").unwrap();
+        let check = actions.iter().position(|a| a["type"] == "check").unwrap();
+        let answer = &node["answers"][bet];
+        assert_eq!(answer["type"], "decision");
+        assert_eq!(answer["player"], "ip");
+        let kinds: Vec<&str> = answer["actions"].as_array().unwrap().iter().map(|a| a["type"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["fold", "call"]);
+        assert_eq!(answer["hands"].as_array().unwrap().len(), other["combos"].as_array().unwrap().len());
+        // AA always bets, so it has an equity when called: it wins every time.
+        let called = answer["called"].as_array().unwrap();
+        for (combo, eq) in combos.iter().zip(called) {
+            if combo.starts_with('A') {
+                assert_eq!(eq.as_f64(), Some(1.0), "{combo}");
+            } else if let Some(e) = eq.as_f64() {
+                assert_eq!(e, 0.0, "{combo}");
+            }
+        }
+        // The solve has settled: KK's call and fold are worth about the same.
+        assert!(answer["unsettled"].as_f64().unwrap() < 0.01, "{}", answer["unsettled"]);
+        // After a check IP can't call, so there's no equity when called.
+        assert_eq!(node["answers"][check]["type"], "decision");
+        assert!(node["answers"][check].get("called").is_none());
+        // The game is left at the node it explains.
+        assert!(game.history().is_empty());
+        // A history that ends the hand isn't a decision.
+        assert!(coach_json(&mut game, pot, "Qs7d2c5h3s", &[check, 0]).is_err());
     }
 
     /// Bets on a later street are sized against that street, not the whole hand.

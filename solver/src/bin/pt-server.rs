@@ -13,6 +13,8 @@
 //!   GET  /api/status        progress of the current solve, the finished solutions and the saved locks
 //!   POST /api/stop          stop early and keep the current strategy
 //!   POST /api/node          {history, solution}  describe the node after `history`
+//!   POST /api/coach         {history, solution}  a decision with the other player's range and
+//!                           how they answer each action, for the review coach
 //!   POST /api/lock/preview  {history, solution, targets, hands, order}  the strategy a lock would set
 //!   POST /api/locks/add     {history, solution, targets, hands, order, wild, keep_path, label, crumbs}
 //!   POST /api/locks/remove  {id}
@@ -812,6 +814,22 @@ impl App {
         Ok(node)
     }
 
+    /// A decision with what the review coach explains it from: the other player's range there and
+    /// how they answer each action (see `coach_json`).
+    fn coach(&mut self, body: &str) -> ApiResult {
+        let req: NodeRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
+        let latest = self.latest();
+        let mut sols = self.solutions.lock().unwrap();
+        let kind = sols.pick(req.solution.as_deref(), latest)?;
+        let solved = sols.slot(kind).as_mut().unwrap();
+        let mut node = coach_json(&mut solved.game, solved.starting_pot, &solved.board, &req.history).map_err(bad)?;
+        let locked = solved.game.current_locking_strategy().is_some();
+        node["type"] = json!("decision");
+        node["solution"] = json!(kind.name());
+        node["locked"] = json!(locked);
+        Ok(node)
+    }
+
     fn lock_preview(&mut self, body: &str) -> ApiResult {
         let req: PreviewRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
         let latest = self.latest();
@@ -1036,6 +1054,7 @@ impl App {
                 Ok(json!({ "ok": true }))
             }
             (Method::Post, "/api/node") => self.node(&body),
+            (Method::Post, "/api/coach") => self.coach(&body),
             (Method::Post, "/api/lock/preview") => self.lock_preview(&body),
             (Method::Post, "/api/locks/add") => self.lock_add(&body),
             (Method::Post, "/api/locks/remove") => self.lock_remove(&body),
