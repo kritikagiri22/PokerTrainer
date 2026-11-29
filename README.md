@@ -57,7 +57,9 @@ It has three parts:
      [Node locking](#node-locking)), or make them play like a common **player type** such as a
      calling station or a nit everywhere (see [Player types](#player-types)), and solve again
      to find the best exploit, side by side with GTO. Needs the local server below.
-   - **Ranges** shows the preflop ranges each spot was solved with.
+   - **Ranges** puts two ranges against each other on any board: equity, the equity
+     distribution, the nut advantage, hand types, which turn or river cards help whom and which
+     flop textures favor whom (see [Range vs range](#range-vs-range)).
    - **Multiway solver** solves three-way pots, the ones you see all the time in live and
      low-stakes games: set up three ranges and a board, then browse every player's strategy,
      EV and equity on every street (see [Multiway solver](#multiway-solver)). Needs the local
@@ -261,6 +263,31 @@ table.
 Logged sessions, tags, notes and the bankroll are kept in your browser (localStorage). **Save a
 backup** downloads them as JSON, which **Import a backup** merges back in (on another browser
 too), and **Spreadsheet (CSV)** saves every session shown.
+
+## Range vs range
+
+The Ranges tab compares two ranges on any board, without a solve. Pick a pot: a presolved spot,
+a heads-up line of a preflop chart (BTN open BB call, BTN open BB 3-bet BTN call, CO open BTN
+call and more, in every chart), or type two ranges in solver syntax. Then type a board, deal a
+random flop, or add a turn and river. It shows:
+
+- **Equity**: each range's share of the pot at showdown, exact over every runout, with card
+  removal (a combo counts as often as it can be dealt against the other range).
+- **Equity distribution**: each range's hands from best to worst against the other range, and
+  how much of each range has 80% or more, 60 to 80%, and so on. The side with more hands over
+  80% has the **nut advantage**.
+- **Hand types**: two pair or better, overpairs, top pair, weaker pairs, draws and air, with
+  each type's share of the range and its equity.
+- **Turn or river cards**: the first range's equity on every card that can come next, and the
+  ranks that help each side most. Click a card to deal it.
+- **Equity by hand**: both ranges on the 13x13 grid, colored by equity. Click a hand for its
+  combos.
+- **Flop textures**: how the two ranges do on monotone, paired, ace-high, broadway, connected
+  and dry flops, over 150 random flops (each with 40 random runouts, so about 10 seconds and
+  within about a point).
+
+When the pot comes from a spot or a chart, **Solve this board in the Postflop solver** opens it
+there with the ranges, the pot, the stacks and the rake.
 
 ## Review coach
 
