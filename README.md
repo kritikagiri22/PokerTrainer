@@ -24,6 +24,11 @@ It has three parts:
      solving the hand's flop on the local server. It lists your costliest hands and situations,
      replays each hand with the solver's play at your decisions, and sends your mistakes to the
      Drill (see [Hands](#hands)).
+   - **The review coach** explains every decision you drill or replay in plain language: the
+     board, both ranges and who has the strongest hands, your hand and where it sits in your
+     range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
+     gets, the bet size), what your cards block, and how far your play was from the solver's in
+     EV (see [Review coach](#review-coach)).
    - **Study** is a strategy browser: the 13×13 grid shows each hand class's action mix (or
      its EV or equity), you can step through the action tree, and hovering a cell shows every
      combo's frequencies, EVs and equity. Each node also shows both ranges' equity, EV and
@@ -123,9 +128,11 @@ next to the exploit's and says when they differ, and the range view adds a GTO r
 hand class. The Leaks panel keeps decisions against each player type apart (e.g. "River,
 facing a bet · vs Nit"), and clicking one drills against that type again.
 
-After each decision you get every action's solver frequency, EV and EV lost, how the solver
-plays every hand at that point, and a link to the same spot in the Preflop solver, Study or
-Postflop solver. Keys 1 to 9 pick an action and Space goes on.
+After each decision you get every action's solver frequency, EV and EV lost, the coach's
+explanation of why the solver plays your hand that way (see [Review coach](#review-coach)), how
+the solver plays every hand at that point, and a link to the same spot in the Preflop solver,
+Study or Postflop solver. A whole hand on your solve ends with the coach's review of each of
+your decisions, street by street. Keys 1 to 9 pick an action and Space goes on.
 
 - **Grades.** An action is **Correct** if the solver takes it at least 20% of the time with
   your hand, or it loses at most 0.5% of the pot. Otherwise it's a **Small mistake** (up to 3%
@@ -211,11 +218,60 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
   preflop accuracy, EV lost per analyzed hand after the flop and your result; the situations
   where you lose the most, with **Drill**; and your hands, sorted by EV lost (or newest, pot
   size or result). Click a hand to replay it street by street: each of your decisions shows its
-  grade and the solver's frequencies and EVs for your hand, with **Drill this spot** and a link to
-  the same spot in the Preflop or Postflop solver.
+  grade, the solver's frequencies and EVs for your hand and the coach's explanation, with
+  **Drill this spot** and a link to the same spot in the Preflop or Postflop solver. The replay
+  opens with the coach's take on the hand, and each street says what the board is like (see
+  [Review coach](#review-coach)).
 
 Your mistakes go to the Drill's **Your hands** source, and drilling them shows up on the
 Progress tab like any other drill.
+
+## Review coach
+
+The coach explains a decision in plain language: in the Drill under each result, and in the
+Hands tab inside each of your decisions. It reads the same solution the decision was graded
+with (the library's flop solves, your solve on pt-server, a Preflop solver chart or the solve of
+an imported hand), so its numbers are the solver's, and it grades your play the way the Drill
+does.
+
+After the flop it covers:
+
+- **Board**: the texture (dry to very wet, high or low, flush and straight draws, pairs), and on
+  the turn and river what the new card does and how it moves your range's equity, against the
+  average card that could have come.
+- **Ranges**: whose range has the equity edge, who has more of the strongest hands (two pair or
+  better: the nut advantage), and where the two ranges differ most.
+- **Your hand**: what you have, its equity against the other range, where it sits in your range,
+  and whether the solver plays your other hands of that type the same way.
+- **Why**: the reason for the solver's play with your hand: a value bet, a thin value bet or a
+  bluff (the folds a bluff needs to break even against the folds it gets, and your equity when
+  called), checking to trap, to keep the pot small or to give up, calling on the price, folding
+  or raising. When the solver mixes two plays that are worth the same it says so, and when your
+  play is a mistake it says what your play does worse.
+- **Sizing**, or **Price** when you face a bet: how your range bets, what each size is made of
+  (polarized or merged) and why the size fits; facing a bet, the pot odds, the minimum defense
+  and what the bets are made of.
+- **Blockers**: how your cards change how often the other player folds to your bet, or how much
+  of their range is strong.
+- **EV**: what each option is worth with your hand, and what your play gave up.
+- **Caution**: on lines a solve rarely reaches, the strategy can be rough, so hands there lose
+  part of the pot against their own best play. When that's more than 5% of the pot, the coach
+  says so and suggests trusting the EVs or solving longer.
+
+Preflop it covers the spot (the raise you face and the share of hands it's made with, the price
+and your position after the flop), where your hand sits in your seat's range, its equity against
+the raiser's range and how often it's dominated, each action's EV against folding, how often a
+raise makes everyone fold, blockers and rake.
+
+In the Hands tab, a replay opens with the **coach's take**: how many of your decisions match the
+solver, and the costliest mistake with its reason. Each street describes the board, and each
+action of the other player says what it shows about their hand ("BTN makes this 66% bet 40% of
+the time here, mostly with ace high and air (38%), top pairs (27%) and weaker pairs (19%)"). The
+coach's facts are saved with a hand's analysis, so a hand analyzed before the coach gets a
+shorter explanation until you **Solve again**. In the Drill's **Your hands** source, your own
+cards use those saved facts; another hand dealt in the same spot asks the hand's solve on
+pt-server while it's still the one loaded, and otherwise gets a shorter explanation from the
+strategy saved with the analysis (no folds or equity when called).
 
 ## Node locking
 
@@ -586,6 +642,7 @@ representative per texture.
 | `GET /api/status` | | state, iteration, exploitability, time, memory, the finished solutions, the saved locks and the player type; while a type is set up before a solve, `phase` is `"profile"` and `phase_progress` goes from 0 to 1 |
 | `POST /api/stop` | | stops early and keeps the current strategy |
 | `POST /api/node` | `{history, solution}` | the node after `history`: a decision (strategy, EV and equity per combo, and the same decision in the other solution), a chance node (a summary for every card that can come), or terminal |
+| `POST /api/coach` | `{history, solution}` | what the review coach needs at the decision after `history`: the decision as `/api/node` gives it, the other player's range there with each hand's equity (`other`), and how they answer each action (`answers`): their strategy per combo, each of your hands' equity against the ones that call, and `unsettled`, how much their hands lose on average against their own best play, as a share of the pot |
 | `POST /api/lock/preview` | `{history, solution, targets, hands, order}` | the strategy per combo a lock would set, and the frequencies before and after |
 | `POST /api/locks/add` | `{history, solution, targets, hands, order, wild, keep_path, label}` | saves a lock (replacing one on the same decision) and returns all locks |
 | `POST /api/locks/remove` | `{id}` | removes a lock |

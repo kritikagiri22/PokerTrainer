@@ -10,6 +10,8 @@ import * as pf from "./pfpack.js";
 import { stakesText, moneyText } from "./hhparse.js";
 import { rakeText, measureRake } from "./rake.js";
 import { cardsHtml, handClass } from "./cards.js";
+import * as C from "./coach.js";
+import * as CV from "./coachview.js";
 
 const PREFS = "pokertrainer.handsview.v1";
 const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"]];
@@ -349,7 +351,72 @@ function openRow() {
   return state.rows.find((r) => r.hand.key === state.open) || null;
 }
 
-function decisionHtml(d, which, idx) {
+// ---- The review coach ----------------------------------------------------------------------------
+
+const coachCache = new Map(); // explanations by hand, chart, analysis and decision
+
+/**
+ * The coach's explanation of one of the hero's decisions: {expl, partial}, or null. Preflop it's
+ * worked out from the chart; after the flop from the facts saved with the analysis, or for an
+ * analysis made before the coach, from the solver's node alone (`partial`).
+ */
+function explanation(row, which, idx, d) {
+  const id = `${row.hand.key}|${row.chart?.id}|${row.post?.t || 0}|${which}|${idx}`;
+  if (!coachCache.has(id)) {
+    let out = null;
+    try {
+      if (which === "pre") {
+        const facts = row.chart?.pack && C.preflopFacts({ pack: row.chart.pack, history: d.history, combo: row.hand.cards, chosen: d.chosen });
+        if (facts) out = { expl: CV.explain(facts), partial: false };
+      } else if (d.coach) {
+        out = { expl: CV.explain(d.coach, { board: false }), partial: false };
+      } else if (d.node) {
+        const names = { oop: row.post.spot.oop, ip: row.post.spot.ip };
+        const facts = C.postflopFacts({ node: d.node, combo: row.hand.cards, names, chosen: d.chosen, facing: d.type === "bet" || d.type === "raise" ? d.type : null });
+        out = { expl: CV.explain(facts, { board: false }), partial: true };
+      }
+    } catch {
+      out = null;
+    }
+    coachCache.set(id, out);
+  }
+  return coachCache.get(id);
+}
+
+function coachBlock(row, which, idx, d) {
+  const e = explanation(row, which, idx, d);
+  if (!e?.expl) return "";
+  return `<details class="coach" open><summary>Coach: why the solver plays it this way</summary>
+    ${CV.explanationHtml(e.expl)}
+    ${e.partial ? `<p class="hint">Solve this hand again for the whole review: how ${esc(row.post.spot[d.node.player === "oop" ? "ip" : "oop"])}'s range compares with yours, how they answer each bet, and what your cards block.</p>` : ""}
+  </details>`;
+}
+
+/** The hand in a few lines: how many decisions match the solver, and the costliest mistake with the coach's reason. */
+function coachTakeHtml(row) {
+  const all = [...row.pre.decisions.map((d, i) => ["pre", i, d]), ...(row.post?.decisions || []).map((d, i) => ["post", i, d])];
+  const graded = all.filter(([, , d]) => d.graded);
+  if (!graded.length) return "";
+  const total = graded.reduce((t, [, , d]) => t + d.loss, 0);
+  const bad = graded.filter(([, , d]) => !d.ok);
+  const later = !row.post && !setupOf(row).reason ? " Analyze the flop, turn and river below for the rest of the hand." : "";
+  if (!bad.length) {
+    const n = graded.length;
+    return `<div class="coach coach-take"><h4>Coach's take</h4>
+      <p>${n === 1 ? "Your graded decision is" : `All ${n} graded decisions are`} the solver's play${total >= 0.005 ? `, ${bb(total)} away from its best EV in all` : ""}.${later}</p></div>`;
+  }
+  const [which, idx, worst] = bad.reduce((x, y) => (y[2].loss > x[2].loss ? y : x));
+  const e = explanation(row, which, idx, worst);
+  const why = e?.expl.items.find((it) => it.key === "why");
+  const where = which === "pre" ? "preflop" : `on the ${H.STREETS[worst.street]}`;
+  return `<div class="coach coach-take"><h4>Coach's take</h4>
+    <p>${plural(bad.length, "mistake")} in ${plural(graded.length, "graded decision")}, ${bb(total)} of EV lost in all.
+      ${bad.length > 1 ? `The costliest is ${where}, ${bb(worst.loss)}.` : `It's ${where}.`}${later}</p>
+    ${e ? `<p class="coach-head">${CV.coachText(e.expl.headline)}</p>${why ? `<p>${CV.coachText(why.text)}</p>` : ""}` : ""}
+  </div>`;
+}
+
+function decisionHtml(d, which, idx, row) {
   if (!d.graded) return `<div class="hd-dec na"><p class="hint">Not graded: ${esc(d.why)}</p></div>`;
   const evText = (x) => (which === "pre" ? `${x >= 0 ? "+" : ""}${x.toFixed(2)}` : x.toFixed(2));
   const rows = d.labels.map((label, i) => `<tr class="${i === d.chosen ? "chosen" : ""}">
@@ -368,6 +435,7 @@ function decisionHtml(d, which, idx) {
     <summary>${d.ok ? `The solver's play <small>${why}</small>` : why}</summary>
     <table class="combos result"><thead><tr><th>Action</th><th>Solver</th><th>EV</th><th>Loss</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="hint">${which === "pre" ? "EV in bb, compared with folding." : "EV is what the hand expects to win from here, in bb."}</p>
+    ${coachBlock(row, which, idx, d)}
     ${links.length ? `<div class="hd-links">${links.join("")}</div>` : ""}
   </details>`;
 }
@@ -381,6 +449,7 @@ function handLogHtml(row) {
   pre.decisions.forEach((d, i) => at.set(d.i, ["pre", i, d]));
   (post?.decisions || []).forEach((d, i) => at.set(d.i, ["post", i, d]));
   const canAnalyze = !post && !setupOf(row).reason;
+  const reads = new Map((post?.reads || []).map((r) => [r.i, r]));
   let html = "";
   let level = 0;
   for (let s = 0; s < 4; s++) {
@@ -391,6 +460,7 @@ function handLogHtml(row) {
     const blinds = s === 0 ? hand.posts.map((p) => `${who(p.name)} posts ${p.kind === "sb" ? "the small blind" : p.kind === "bb" ? "the big blind" : p.kind === "straddle" ? "a straddle" : p.kind === "ante" ? "an ante" : "a blind"} ${bb(p.amount)}`).join(" · ") : "";
     html += `<div class="hd-street"><h4>${cap(H.STREETS[s])} ${board}${s > 0 ? ` <small>pot ${bb(start.pot)}</small>` : ""}</h4>`;
     if (blinds) html += `<p class="meta">${blinds}</p>`;
+    if (s > 0) html += `<p class="coach-street">${CV.coachText(C.boardText(hand.board.slice(0, s + 2).join(""), post?.changes?.[s] || null))}</p>`;
     html += `<ol class="hd-acts">`;
     let folds = [];
     const flush = () => {
@@ -408,7 +478,9 @@ function handLogHtml(row) {
       const words = H.actionWords(a, level, mine);
       const tag = dec ? (dec[2].graded ? `<span class="hd-chip ${GRADE_CLS[dec[2].g]}">${P.GRADES[dec[2].g]}</span>` : `<span class="meta">not graded</span>`)
         : mine && s > 0 ? `<span class="meta">${canAnalyze ? "not analyzed yet" : row.post ? "not graded" : ""}</span>` : "";
-      html += `<li class="${mine ? "me" : ""}"><span>${who(a.name)} ${esc(words)}</span>${tag}${dec ? decisionHtml(dec[2], dec[0], dec[1]) : ""}</li>`;
+      const read = !mine && reads.get(i);
+      const readHtml = read ? `<p class="coach-read">${CV.coachText(C.actionRangeText(posOf(a.name), read.action, read))}</p>` : "";
+      html += `<li class="${mine ? "me" : ""}"><span>${who(a.name)} ${esc(words)}</span>${tag}${readHtml}${dec ? decisionHtml(dec[2], dec[0], dec[1], row) : ""}</li>`;
       if (s === 0 && a.kind === "raise") level++;
     }
     flush();
@@ -439,6 +511,7 @@ function detailHtml() {
     <p class="meta">${dateText(hand.t)} ${timeText(hand.t)} · table ${esc(hand.table || "?")} · hand #${esc(hand.id)} · ${chart ? `graded with ${esc(chart.name)}` : "no chart"}</p>
     <div class="hd-hole">${cardsHtml(hand.cards, "big")}</div>
     ${notes.length ? `<ul class="cautions">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    ${coachTakeHtml(row)}
     ${handLogHtml(row)}
     ${analysisBox(row)}
     <details class="hd-raw"><summary>Hand history</summary><pre>${esc(hand.raw)}</pre></details>`;
