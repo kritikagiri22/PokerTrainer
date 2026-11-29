@@ -8,6 +8,8 @@ import { loadIndex, nodeHands, rangeFrequencies, classSummary, actionText, actio
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as types from "./profiles.js";
 import { renderSimple } from "./simplifyview.js";
+import { wireRakePreset } from "./rake.js";
+import { loadStakes } from "./handdata.js";
 
 const state = {
   spot: null,
@@ -107,9 +109,10 @@ cargo run --release --bin pt-server</code></pre>
             <label>Pot (bb) <input id="sv-pot" type="number" step="0.5" min="0.5"></label>
             <label>Eff. stack (bb) <input id="sv-stack" type="number" step="0.5" min="0.5"></label>
           </div>
+          <label>Rake <select id="sv-rake-preset"></select></label>
           <div class="row2">
             <label>Rake (%) <input id="sv-rake" type="number" step="0.5" min="0" value="0"></label>
-            <label>Rake cap (bb) <input id="sv-rake-cap" type="number" step="0.5" min="0" value="0"></label>
+            <label>Rake cap (bb, 0 for none) <input id="sv-rake-cap" type="number" step="0.5" min="0" value="0"></label>
           </div>
           <table class="sizes">
             <thead><tr><th></th><th>OOP bets</th><th>IP bets</th><th>Raises</th></tr></thead>
@@ -131,6 +134,7 @@ cargo run --release --bin pt-server</code></pre>
       <aside class="panel detail" id="sv-detail"></aside>
     </div>`;
 
+  state.rakePicker = wireRakePreset(root.querySelector("#sv-rake-preset"), root.querySelector("#sv-rake"), root.querySelector("#sv-rake-cap"), loadStakes);
   const presetSel = root.querySelector("#sv-preset");
   presetSel.onchange = () => fillForm(root, index.spots.find((s) => s.id === presetSel.value));
   root.querySelector("#sv-solve").onclick = () => startSolve(root);
@@ -187,6 +191,7 @@ function fillForm(root, spot, board) {
   }
   $("#sv-rake").value = ((spot.rake?.rate || 0) * 100).toString();
   $("#sv-rake-cap").value = (spot.rake?.cap_bb || 0).toString();
+  state.rakePicker?.sync();
   if (board) $("#sv-board").value = board;
 }
 

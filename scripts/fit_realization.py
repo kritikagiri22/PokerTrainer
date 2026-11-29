@@ -24,6 +24,8 @@ Usage:
 
 --extract reads the library in web/data/ and the calibration solves made by
 scripts/calibration/run.sh CALIB_DIR, and saves scripts/calibration/realization_data.json.
+Spots with no solves in CALIB_DIR keep the data saved for them, so solving one new spot doesn't
+mean solving them all again.
 The fit reads the preflop equity table from solver/cache/preflop-equity.bin, which pt-preflop
 and pt-server build the first time they run. Needs numpy.
 """
@@ -45,13 +47,21 @@ FEATURES = ["suited", "pair", "straights", "kicker"]
 
 # Every spot used: its solutions folder (relative to the library or the calibration folder),
 # its definition, the pot type, and whether the preflop raiser is in position.
+# The *_chart spots are the blind and button pots with both ranges taken from the bundled 100bb
+# chart (scripts/calibration/preflop_check.py --spots), so the model is fit where those ranges
+# actually meet.
 SPOTS = {
     "btn_vs_bb_srp": ("library", "spots/btn_vs_bb_srp.json", "srp", True),
     "co_vs_bb_srp": ("library", "spots/co_vs_bb_srp.json", "srp", True),
     "co_vs_btn_srp": ("calibration", "scripts/calibration/co_vs_btn_srp.json", "srp", False),
     "sb_vs_bb_srp": ("calibration", "scripts/calibration/sb_vs_bb_srp.json", "srp", False),
+    "btn_vs_bb_srp_chart": ("calibration", "scripts/calibration/btn_vs_bb_srp_chart.json", "srp", True),
+    "sb_vs_bb_srp_chart": ("calibration", "scripts/calibration/sb_vs_bb_srp_chart.json", "srp", False),
     "bb_vs_btn_3bp": ("library", "spots/bb_vs_btn_3bp.json", "3bp", False),
     "btn_vs_co_3bp": ("calibration", "scripts/calibration/btn_vs_co_3bp.json", "3bp", True),
+    "bb_vs_btn_3bp_chart": ("calibration", "scripts/calibration/bb_vs_btn_3bp_chart.json", "3bp", False),
+    "sb_vs_btn_3bp_chart": ("calibration", "scripts/calibration/sb_vs_btn_3bp_chart.json", "3bp", False),
+    "bb_vs_sb_3bp_chart": ("calibration", "scripts/calibration/bb_vs_sb_3bp_chart.json", "3bp", True),
 }
 
 
@@ -178,9 +188,14 @@ def extract_spot(folder):
 
 
 def extract(calib_dir):
-    data = {}
+    """Re-extracts every spot solved in calib_dir (and the library's); the rest keep their saved data."""
+    data = json.load(open(DATA)) if os.path.exists(DATA) else {}
     for spot, (where, definition, _, _) in SPOTS.items():
         folder = os.path.join(ROOT, "web", "data", spot) if where == "library" else os.path.join(calib_dir, spot)
+        if not glob.glob(os.path.join(folder, "*.json")):
+            print(f"{spot}: no solves in {os.path.relpath(folder, ROOT)}, "
+                  + (f"keeping the saved data ({data[spot]['flops']} flops)" if spot in data else "left out"))
+            continue
         rows, n = extract_spot(folder)
         d = json.load(open(os.path.join(ROOT, definition)))
         data[spot] = {"flops": n, "pot_bb": d["pot_bb"], "stack_bb": d["stack_bb"], "ranges": d["ranges"], **rows}

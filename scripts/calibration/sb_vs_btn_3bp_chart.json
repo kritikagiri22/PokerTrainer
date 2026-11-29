@@ -1,0 +1,30 @@
+{
+  "id": "sb_vs_btn_3bp_chart",
+  "name": "SB vs BTN, 3-bet pot",
+  "description": "BTN raise, SB raise, BTN call, with both ranges from the preflop chart 100bb.json. Used to fit the preflop solver's postflop model.",
+  "oop": "SB",
+  "ip": "BTN",
+  "pot_bb": 21.0,
+  "stack_bb": 90.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs:0.435,AJs:0.992,ATs:0.305,A5s,A4s,A3s,A2s:0.394,AKo,KK,KQs:0.399,KJs:0.769,KTs:0.401,AQo,KQo,QQ,AJo,KJo:0.003,QJo,JJ,JTs,J9s:0.609,ATo:0.095,KTo:0.001,QTo:0.759,JTo,TT,T9s,T8s:0.003,99:0.802,98s,88,87s:0.121,77,76s:0.001,66,55:0.948",
+    "ip": "AQs:0.855,AJs,ATs,A5s,A4s:0.557,A3s,A2s,KQs:0.001,KJs,KTs,KQo:0.999,QJs,QTs,Q9s:0.461,AJo:0.765,JJ:0.052,JTs,J9s,ATo:0.584,KTo:0.154,TT:0.354,T9s,T8s:0.998,99:0.998,98s,97s:0.485,88,87s,77,76s,66,65s,55,44,33:0.567,22:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 66%",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  }
+}

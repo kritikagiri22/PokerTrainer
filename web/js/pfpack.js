@@ -122,10 +122,95 @@ export function walk(pack, history) {
   return { id, node: pack.nodes[id], reach, invested, folded, line, level, bet };
 }
 
+/** Follows (seat, kind) steps, folding every seat in between: the action indexes, or null. */
+export function findLine(pack, steps) {
+  const history = [];
+  let id = 0;
+  for (const [seat, kind] of steps) {
+    for (;;) {
+      const n = pack.nodes[id];
+      if (!n || n.t || n.cut) return null;
+      const i = n.s === seat ? n.a.findIndex((a) => a[0] === kind) : n.a.findIndex((a) => a[0] === "fold");
+      if (i < 0) return null;
+      history.push(i);
+      id = n.c[i];
+      if (n.s === seat) break;
+    }
+  }
+  return history;
+}
+
+/** The decision where `seat` first acts after `steps` (folding everyone in between). */
+export function lineTo(pack, steps, seat) {
+  const h = findLine(pack, [...steps, [seat, "fold"]]);
+  return h ? h.slice(0, -1) : null;
+}
+
+/**
+ * The spots where most of the money is won and lost, which published charts give numbers for:
+ * [id, name, steps to the decision, acting seat]. scripts/calibration/preflop_check.py measures
+ * the same ones.
+ */
+export const CHECKS = [
+  ["btn_open", "BTN opens", [], 3],
+  ["sb_open", "SB opens", [], 4],
+  ["co_open", "CO opens", [], 2],
+  ["bb_vs_btn", "BB vs a BTN open", [[3, "raise"]], 5],
+  ["sb_vs_btn", "SB vs a BTN open", [[3, "raise"]], 4],
+  ["bb_vs_sb", "BB vs a SB open", [[4, "raise"]], 5],
+  ["btn_vs_bb_3bet", "BTN vs a BB 3-bet", [[3, "raise"], [5, "raise"]], 3],
+  ["btn_vs_sb_3bet", "BTN vs a SB 3-bet", [[3, "raise"], [4, "raise"]], 3],
+  ["sb_vs_bb_3bet", "SB vs a BB 3-bet", [[4, "raise"], [5, "raise"]], 4],
+];
+
+/**
+ * How a chart plays the CHECKS spots, by combos of the acting seat's range:
+ * [{id, name, history, fold, call, raise, play}] (raise includes all-in, play is call + raise).
+ * Spots the chart doesn't have are left out.
+ */
+export function chartChecks(pack) {
+  const out = [];
+  for (const [id, name, steps, seat] of CHECKS) {
+    const history = lineTo(pack, steps, seat);
+    const at = history && walk(pack, history);
+    if (!at || at.node.t || at.node.cut) continue;
+    const freqs = actionFrequencies(at.node, at.reach[seat]);
+    const sum = (kinds) => at.node.a.reduce((t, a, i) => t + (kinds.includes(a[0]) ? freqs[i] : 0), 0);
+    const fold = sum(["fold"]);
+    out.push({ id, name, history, fold, call: sum(["call", "check"]), raise: sum(["raise", "allin"]), play: 1 - fold });
+  }
+  return out;
+}
+
 /** The line as text without the folds: "UTG Raise 2.5, BB Call". */
 export function lineText(line) {
   const steps = line.filter((s) => s.kind !== "fold").map((s) => `${SEATS[s.seat]} ${s.label}`);
   return steps.length ? steps.join(", ") : "Folded to";
+}
+
+/** "open", "3-bet", "call": what one step of a preflop line was ({kind, level, limpers}). */
+export function stepNoun(st) {
+  if (st.kind === "raise") return st.level === 0 ? (st.limpers ? "raise" : "open") : `${st.level + 2}-bet`;
+  if (st.kind === "call") return st.level === 0 ? "limp" : "call";
+  return st.kind === "allin" ? "all-in" : st.kind;
+}
+
+/**
+ * A short name for a preflop decision: "CO first in", "BB vs BTN open", "BTN open, BB 3-bet,
+ * BTN to act". `steps` are the line's steps ({seat, kind, level, limpers}), `seat` the one to act.
+ */
+export function spotName(steps, seat) {
+  const acts = steps.filter((st) => st.kind !== "fold");
+  if (!acts.length) return `${SEATS[seat]} first in`;
+  const list = acts.map((st) => `${SEATS[st.seat]} ${stepNoun(st)}`).join(", ");
+  return acts.some((st) => st.seat === seat) ? `${list}, ${SEATS[seat]} to act` : `${SEATS[seat]} vs ${list}`;
+}
+
+/** The situation of a preflop decision, as the Drill names it: open, vsopen, squeeze, vs3b or vs4b. */
+export function spotCat(level, callers, limpers) {
+  if (level === 0) return limpers ? "vsopen" : "open";
+  if (level === 1) return callers ? "squeeze" : "vsopen";
+  return level === 2 ? "vs3b" : "vs4b";
 }
 
 /** Short config description: "100bb, 2.5bb opens, no rake". */

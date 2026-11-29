@@ -1,0 +1,74 @@
+Poker Hand #RC2034567890: Hold'em No Limit ($0.05/$0.1) - 2026/11/20 21:03:44
+Table 'RushAndCash12345' 6-max Seat #1 is the button
+Seat 1: 4a3b2c1d ($10.22 in chips)
+Seat 2: Hero ($10 in chips)
+Seat 3: 9f8e7d6c ($15.5 in chips)
+Seat 4: 1a2b3c4d ($10 in chips)
+Seat 5: 5e6f7a8b ($9.87 in chips)
+Seat 6: 0c1d2e3f ($12.01 in chips)
+Hero: posts small blind $0.05
+9f8e7d6c: posts big blind $0.1
+*** HOLE CARDS ***
+Dealt to 4a3b2c1d 
+Dealt to Hero [7h 7c]
+Dealt to 9f8e7d6c 
+Dealt to 1a2b3c4d 
+Dealt to 5e6f7a8b 
+Dealt to 0c1d2e3f 
+1a2b3c4d: folds
+5e6f7a8b: folds
+0c1d2e3f: folds
+4a3b2c1d: raises $0.15 to $0.25
+Hero: raises $0.75 to $1
+9f8e7d6c: folds
+4a3b2c1d: calls $0.75
+*** FLOP *** [Jd 6s 2c]
+Hero: bets $0.66
+4a3b2c1d: calls $0.66
+*** TURN *** [Jd 6s 2c] [5h]
+Hero: checks
+4a3b2c1d: bets $2.20
+Hero: calls $2.20
+*** RIVER *** [Jd 6s 2c 5h] [Kc]
+Hero: checks
+4a3b2c1d: bets $6.36 and is all-in
+Hero: folds
+Uncalled bet ($6.36) returned to 4a3b2c1d
+*** SHOWDOWN ***
+4a3b2c1d collected $7.59 from pot
+*** SUMMARY ***
+Total pot $7.82 | Rake $0.23 | Jackpot $0 | Bingo $0 | Fortune $0 | Tax $0
+Board [Jd 6s 2c 5h Kc]
+Seat 1: 4a3b2c1d (button) won ($7.59)
+Seat 2: Hero (small blind) folded on the River
+Seat 3: 9f8e7d6c (big blind) folded before Flop
+Seat 4: 1a2b3c4d folded before Flop
+Seat 5: 5e6f7a8b folded before Flop
+Seat 6: 0c1d2e3f folded before Flop
+
+Poker Hand #RC2034567999: Hold'em No Limit ($0.05/$0.1) - 2026/11/20 21:05:10
+Table 'RushAndCash12345' 6-max Seat #4 is the button
+Seat 1: aa ($10 in chips)
+Seat 2: Hero ($10 in chips)
+Seat 4: dd ($10 in chips)
+Seat 5: ee ($10 in chips)
+Seat 6: ff ($10 in chips)
+ee: posts small blind $0.05
+ff: posts big blind $0.1
+aa: posts straddle $0.2
+*** HOLE CARDS ***
+Dealt to aa 
+Dealt to Hero [Qs Qh]
+Dealt to dd 
+Dealt to ee 
+Dealt to ff 
+Hero: raises $0.50 to $0.70
+dd: folds
+ee: folds
+ff: folds
+aa: folds
+Uncalled bet ($0.50) returned to Hero
+*** SHOWDOWN ***
+Hero collected $0.55 from pot
+*** SUMMARY ***
+Total pot $0.55 | Rake $0 | Jackpot $0 | Bingo $0 | Fortune $0 | Tax $0

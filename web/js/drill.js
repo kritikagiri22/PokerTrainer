@@ -9,9 +9,13 @@
 //               holds a real hand and plays the solver's strategy for it, or a player type
 //               (calling station, nit, ...) while you're scored against the best exploit; turn
 //               and river cards are dealt at random.
+//   Your hands  the decisions you got wrong in the hands you imported (the Hands tab): preflop
+//               from the chart they were graded with, after the flop from the solver's node
+//               saved with the hand's analysis. With your hand or another one in the same spot.
 //
 // Stats, recent decisions, a log for the leak report and the mistakes to review are kept in
-// localStorage.
+// localStorage. Mistakes come back on a spaced-repetition schedule (review.js): Review mistakes
+// deals the ones that are due, and New hands mixes one in every few hands.
 
 import { cardsHtml, handClass, expandClass, splitCards } from "./cards.js";
 import { renderGrid } from "./grid.js";
@@ -20,24 +24,19 @@ import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as pf from "./pfpack.js";
 import { showdown } from "./handeval.js";
 import * as types from "./profiles.js";
+import { PF_CATS, GRADES, grade, hasSituation, leakKey as situationKey, archive } from "./progress.js";
+import { loadRows as loadHandRows, drillPool } from "./handdata.js";
+import * as R from "./review.js";
 
 const STORE = "pokertrainer.drill.v1";
 const SETTINGS = "pokertrainer.drill.settings.v1";
 const PTYPE_PREFS = "pokertrainer.ptype.v1"; // shared with the Postflop solver tab
-const LOG_MAX = 3000;
+const LOG_MAX = 10000; // older decisions are folded into daily totals for the Progress tab
 const RECENT_MAX = 30;
 const MISTAKES_PER_SOURCE = 200;
+const MIX_EVERY = 4; // with "Mix in due reviews", at most one review every this many hands
 
-const SOURCES = [["preflop", "Preflop"], ["flops", "Flops"], ["live", "Your solve"]];
-const PF_CATS = [
-  ["open", "Opens"],
-  ["vsopen", "Facing an open"],
-  ["squeeze", "Squeeze spots"],
-  ["vs3b", "Facing a 3-bet"],
-  ["vs4b", "Facing a 4-bet or more"],
-];
-const PF_CAT = Object.fromEntries(PF_CATS);
-const POST_TYPES = { first: "first to act", checked: "checked to you", bet: "facing a bet", raise: "facing a raise" };
+const SOURCES = [["preflop", "Preflop"], ["flops", "Flops"], ["live", "Your solve"], ["hands", "Your hands"]];
 const STREETS = ["flop", "turn", "river"];
 const CARD_RANKS = "23456789TJQKA";
 const CARD_SUITS = "cdhs"; // pt-server's card ids are 4 * rank + suit, clubs first
@@ -46,10 +45,13 @@ const ALL_CARDS = [...CARD_RANKS].flatMap((r) => [...CARD_SUITS].map((s) => r + 
 const settings = {
   source: "preflop",
   mode: "new", // or "review"
+  mix: true, // mix due reviews into new hands
   preflop: { pack: null, cats: PF_CATS.map(([id]) => id), seat: "any", hands: "close", line: null },
   flops: { spots: null, seat: "both", depth: "first" },
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
   live: { seat: "both", streets: [...STREETS], opponent: "gto", only: null },
+  // streets: "both", "pre" or "post"; deal: "mix" (yours and others in the spot) or "mine".
+  hands: { streets: "both", deal: "mix", leak: null, only: null },
 };
 
 const ui = {
@@ -66,6 +68,9 @@ const ui = {
   rangeOpen: true,
   rangeView: { mode: "strategy", focus: null, pinned: true },
   watching: false, // polling a solve started from here
+  early: false, // Review mistakes deals mistakes that aren't due yet (asked for when none are)
+  sinceReview: 0, // new hands dealt since a review was mixed in
+  lastReview: null, // the last mistake dealt, so it isn't dealt twice in a row
 };
 let data = loadStore();
 let session = newSession();
@@ -121,22 +126,10 @@ async function api(path, body) {
   return out;
 }
 
-/**
- * Grades a decision by the EV it gives up, as a share of the pot. Playing an action the solver
- * takes at least a fifth of the time counts as correct: mixed actions are worth the same.
- */
-export function grade(lossBb, potBb, freq) {
-  const lossPct = potBb > 0 ? (lossBb / potBb) * 100 : 0;
-  if (freq >= 0.2 || lossBb <= Math.max(0.02, potBb * 0.005)) return { label: "Correct", cls: "good" };
-  if (lossPct <= 3) return { label: "Small mistake", cls: "ok" };
-  if (lossPct <= 10) return { label: "Mistake", cls: "bad" };
-  return { label: "Blunder", cls: "bad" };
-}
-
 // ---- Stored stats ------------------------------------------------------------------------
 
 function emptyStore() {
-  return { totals: {}, log: [], recent: [], mistakes: [] };
+  return { totals: {}, log: [], daily: {}, recent: [], mistakes: [], learned: {} };
 }
 
 function loadStore() {
@@ -177,10 +170,12 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem(SETTINGS) || "null");
     if (!s) return;
     if (SOURCES.some(([id]) => id === s.source)) settings.source = s.source;
+    if (typeof s.mix === "boolean") settings.mix = s.mix;
     Object.assign(settings.preflop, s.preflop || {}, { line: null });
     Object.assign(settings.flops, s.flops || {});
     const { solution, ...live } = s.live || {};
     Object.assign(settings.live, live, { only: null });
+    Object.assign(settings.hands, s.hands || {}, { only: null });
     // Saved before player types: "exploit" meant playing against your locks.
     if (!live.opponent && solution === "exploit") settings.live.opponent = "exploit";
   } catch {}
@@ -190,7 +185,8 @@ function saveSettings() {
   try {
     const { line, ...preflop } = settings.preflop;
     const { only, ...live } = settings.live;
-    localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, preflop, flops: settings.flops, live }));
+    const { only: one, ...hands } = settings.hands;
+    localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, mix: settings.mix, preflop, flops: settings.flops, live, hands }));
   } catch {}
 }
 
@@ -211,14 +207,26 @@ function record(q, choice, lossBb, g) {
   session.decisions.push({ ...entry, leak: q.leak });
   data.recent.unshift(entry);
   data.recent = data.recent.slice(0, RECENT_MAX);
-  data.log.push({ t: Date.now(), src: q.src, ...q.leak, loss: entry.loss, ok: g.cls === "good" ? 1 : 0 });
-  if (data.log.length > LOG_MAX) data.log.splice(0, data.log.length - LOG_MAX);
+  data.log.push({
+    t: Date.now(), src: q.src, ...q.leak, loss: entry.loss, lp: entry.lossPct, ok: g.cls === "good" ? 1 : 0, g: GRADES.indexOf(g.label),
+    ...(q.spotName ? { spot: q.spotName } : {}), ...(q.hero ? { pos: q.hero } : {}), ...(q.review ? { rv: 1 } : {}),
+  });
+  data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
   if (q.key) {
-    if (q.review) {
-      if (g.cls === "good") forget(q.key.id);
-    } else if (g.cls !== "good") {
+    const now = Date.now();
+    const saved = data.mistakes.find((m) => m.id === q.key.id);
+    if (q.review && saved) {
+      const step = R.answer(saved, g.cls === "good", now);
+      if (step === "learned") {
+        forget(saved.id);
+        data.learned = { ...data.learned, [q.src]: (data.learned?.[q.src] || 0) + 1 };
+      }
+      q.schedule = { step, due: saved.due, box: saved.box };
+    } else if (!q.review && g.cls !== "good") {
       forget(q.key.id);
-      data.mistakes.unshift(q.key);
+      const m = R.fresh(q.key, now);
+      data.mistakes.unshift(m);
+      q.schedule = { step: "saved", due: m.due, box: 0 };
       const mine = data.mistakes.filter((m) => m.src === q.src);
       if (mine.length > MISTAKES_PER_SOURCE) {
         const drop = new Set(mine.slice(MISTAKES_PER_SOURCE).map((m) => m.id));
@@ -257,6 +265,8 @@ export async function initDrill(root, hooks = {}) {
           <button data-mode="new">New hands</button>
           <button data-mode="review">Review mistakes <span id="dr-mcount"></span></button>
         </div>
+        <label class="check dr-mix" id="dr-mixwrap" title="Mistakes come back when they're due: 10 minutes after you make them, then after 1, 3, 7, 16 and 35 days">
+          <input type="checkbox" id="dr-mix"> Mix in due reviews</label>
         <div id="dr-settings"></div>
         <div id="dr-stats"></div>
       </aside>
@@ -280,6 +290,11 @@ export async function initDrill(root, hooks = {}) {
     settings.mode = mode;
     refresh();
   };
+  root.querySelector("#dr-mix").onchange = (e) => {
+    settings.mix = e.target.checked;
+    ui.sinceReview = 0;
+    saveSettings();
+  };
   root.querySelector("#dr-sidetabs").onclick = (e) => {
     const side = e.target.closest("button")?.dataset.side;
     if (!side) return;
@@ -301,7 +316,13 @@ export async function initDrill(root, hooks = {}) {
  * from a solve that's gone is dealt again; otherwise only the settings are brought up to date.
  */
 export async function refreshDrill() {
-  if (!ui.ready || settings.source !== "live") return;
+  if (!ui.ready) return;
+  if (settings.source === "hands") {
+    // New hands may have been imported or analyzed in the Hands tab.
+    if ((await loadHandRows().catch(() => null)) !== handsCache.rows) refresh();
+    return;
+  }
+  if (settings.source !== "live") return;
   const status = await api("status").catch(() => null);
   const plan = status?.solutions && (status.solutions.gto || status.solutions.exploit) ? opponentPlan(status) : null;
   const key = plan?.ready ? solveKey(status, plan.solution) : null;
@@ -314,6 +335,10 @@ export async function refreshDrill() {
  *   {preflop: {pack, history}}       one decision of a preflop chart
  *   {live: {only, solution}}         the solve on pt-server: whole hands, or `only` one decision
  *                                    ({history, labels})
+ *   {leak: id}                       one situation of the leak report, e.g. "pre|vsopen|5"
+ *   {hands: {leak, only}}            your imported hands: one situation, or `only` one decision
+ *                                    (an id from handdata.js drillPool)
+ *   {review: source}                 Review mistakes of a source ("preflop", "flops", "live", "hands")
  */
 export function openDrill(spec) {
   if (!ui.ready) {
@@ -326,7 +351,9 @@ export function openDrill(spec) {
 
 function applySpec(spec) {
   settings.mode = "new";
-  if (spec.preflop) {
+  if (spec.leak) {
+    leakSettings(spec.leak);
+  } else if (spec.preflop) {
     settings.source = "preflop";
     settings.preflop.pack = spec.preflop.pack;
     settings.preflop.line = spec.preflop.history;
@@ -334,6 +361,14 @@ function applySpec(spec) {
     settings.source = "live";
     settings.live.only = spec.live.only || null;
     if (spec.live.solution) settings.live.opponent = spec.live.solution === "exploit" ? "exploit" : "gto";
+  } else if (spec.hands) {
+    settings.source = "hands";
+    settings.hands.leak = spec.hands.leak || null;
+    settings.hands.only = spec.hands.only || null;
+    if (spec.hands.leak) settings.hands.streets = "both";
+  } else if (spec.review && SOURCES.some(([id]) => id === spec.review)) {
+    settings.source = spec.review;
+    settings.mode = "review";
   }
   saveSettings();
 }
@@ -341,6 +376,7 @@ function applySpec(spec) {
 async function refresh() {
   ++ui.dealing;
   current = null;
+  ui.early = false;
   waiting(true);
   if (settings.source === "preflop") ui.pfServer = await api("preflop/status").catch(() => null);
   renderTabs();
@@ -354,6 +390,8 @@ function renderTabs() {
   const root = ui.root;
   root.querySelectorAll("#dr-source button").forEach((b) => b.classList.toggle("active", b.dataset.src === settings.source));
   root.querySelectorAll("#dr-mode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === settings.mode));
+  root.querySelector("#dr-mixwrap").hidden = settings.mode !== "new";
+  root.querySelector("#dr-mix").checked = settings.mix;
   root.querySelectorAll("#dr-sidetabs button").forEach((b) => b.classList.toggle("active", b.dataset.side === ui.side));
 }
 
@@ -384,6 +422,7 @@ async function renderSettings() {
   const el = ui.root.querySelector("#dr-settings");
   if (settings.source === "preflop") return renderPreflopSettings(el);
   if (settings.source === "flops") return renderFlopSettings(el);
+  if (settings.source === "hands") return renderHandsSettings(el);
   return renderLiveSettings(el);
 }
 
@@ -735,7 +774,7 @@ async function deal() {
   dealingHint(ticket);
   let q;
   try {
-    q = settings.mode === "review" ? await dealReview() : await dealNew();
+    q = settings.mode === "review" ? await dealReview() : (await dealMixedReview()) || (await dealNew());
   } catch (e) {
     q = { message: `Couldn't deal a hand: ${e.message === "no-server" ? "the solver server isn't running." : e.message}` };
   }
@@ -745,7 +784,12 @@ async function deal() {
   renderMistakeCount();
   if (!q || q.message) {
     current = null;
-    table.innerHTML = `<p class="hint">${q?.message || "Nothing to deal."}</p>`;
+    table.innerHTML = `<p class="hint">${q?.message || "Nothing to deal."}</p>${q?.early
+      ? `<div class="next"><button id="dr-early" class="secondary">Review the next ones now</button></div>` : ""}`;
+    table.querySelector("#dr-early")?.addEventListener("click", () => {
+      ui.early = true;
+      deal();
+    });
     return;
   }
   show(q);
@@ -754,6 +798,7 @@ async function deal() {
 function dealNew() {
   if (settings.source === "preflop") return dealPreflop();
   if (settings.source === "flops") return dealFlop();
+  if (settings.source === "hands") return dealHands();
   return dealLive();
 }
 
@@ -792,7 +837,7 @@ function preflopSpots(pack) {
     if (!node || node.t || node.cut) return;
     const s = node.s;
     const freq = pf.actionFrequencies(node, st.reach[s]);
-    const cat = st.level === 0 ? (st.limpers ? "vsopen" : "open") : st.level === 1 ? (st.callers ? "squeeze" : "vsopen") : st.level === 2 ? "vs3b" : "vs4b";
+    const cat = pf.spotCat(st.level, st.callers, st.limpers);
     spots.push({ id, node, seat: s, cat, history: st.history, steps: st.steps, reach: st.reach[s], invested: st.invested, folded: st.folded, level: st.level, bet: st.bet, prob: st.prob });
     node.a.forEach(([kind, to], i) => {
       if (freq[i] < 1e-6) return;
@@ -897,6 +942,7 @@ function preflopQuestion(packId, pack, spot, combo, review) {
   return {
     src: "preflop", review, packId, pack, spot, c, combo,
     title: `${spotName(spot)} · ${meta?.name || "preflop"}`,
+    spotName: spotName(spot),
     leak: { cat: spot.cat, seat },
     actions: node.a.map((a, i) => ({ text: pfActionText(spot, i), color: pf.actionColor(node.a, i) })),
     freq, ev, evNote: "EV is in bb compared with folding now: what's already in the pot is gone either way.",
@@ -943,20 +989,9 @@ function pfLine(spot) {
   return parts.length ? `${parts.join(", ")}.` : "Folded to you.";
 }
 
-/** "open", "3-bet", "call": what one step of a preflop line was. */
-function pfNoun(st) {
-  if (st.kind === "raise") return st.level === 0 ? (st.limpers ? "raise" : "open") : `${st.level + 2}-bet`;
-  if (st.kind === "call") return st.level === 0 ? "limp" : "call";
-  return st.kind === "allin" ? "all-in" : st.kind;
-}
-
 /** A short name for a preflop decision: "CO first in", "BB vs BTN open", "BTN open, BB 3-bet, BTN to act". */
 function spotName(spot) {
-  const seat = pf.SEATS[spot.seat];
-  const acts = spot.steps.filter((st) => st.kind !== "fold");
-  if (!acts.length) return `${seat} first in`;
-  const list = acts.map((st) => `${pf.SEATS[st.seat]} ${pfNoun(st)}`).join(", ");
-  return acts.some((st) => st.seat === spot.seat) ? `${list}, ${seat} to act` : `${seat} vs ${list}`;
+  return pf.spotName(spot.steps, spot.seat);
 }
 
 function seatStrip(spot) {
@@ -1021,6 +1056,7 @@ function flopQuestion(spot, flop, sol, node, hand, review) {
     names: { oop: spot.oop, ip: spot.ip },
     hero: node.player,
     title: spot.name,
+    spotName: spot.name,
     leak: { street: "flop", type: postflopType(node, steps) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
     freq: hand.strat, ev: hand.ev,
@@ -1189,6 +1225,7 @@ function liveQuestion(hand, node, row, review) {
     src: "live", review, hand, node, row,
     steps: hand.steps.slice(), names: hand.names, hero: node.player,
     title: `${hand.names.oop} vs ${hand.names.ip} · ${againstText(hand)}`,
+    spotName: `${hand.names.oop} vs ${hand.names.ip} on ${hand.status.board}`,
     leak: { street, type: postflopType(node, hand.steps), ...(hand.typed && node.player !== hand.typed.player ? { vs: hand.typed.id } : {}) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
     freq: row.slice(1, 1 + k), ev: row.slice(1 + k, 1 + 2 * k),
@@ -1221,6 +1258,164 @@ async function dealLiveDecision(ctx, history, labels, combo, review) {
   return q;
 }
 
+// ---- Your hands (imported in the Hands tab) --------------------------------------------------
+
+const handsCache = { rows: null, pool: null, byId: new Map(), ids: null };
+
+/** Whether a question is a preflop decision (from a chart). */
+const isPre = (q) => q.src === "preflop" || q.pre === true;
+
+/** Your hands and the mistakes in them that can be drilled. */
+async function handsPool() {
+  const rows = await loadHandRows();
+  if (rows !== handsCache.rows) {
+    handsCache.rows = rows;
+    handsCache.pool = drillPool(rows);
+    handsCache.byId = new Map(handsCache.pool.map((x) => [x.id, x]));
+    handsCache.ids = new Set(handsCache.byId.keys());
+  }
+  return { rows, all: handsCache.pool, byId: handsCache.byId };
+}
+
+/** The leak report's situation id of a decision from your hands. */
+function handLeak(x) {
+  return situationKey(x.kind === "pre" ? { src: "hands", cat: x.cat, seat: x.seat } : { src: "hands", street: x.street, type: x.type }).id;
+}
+
+function leakLabel(id) {
+  const [kind, a, b] = id.split("|");
+  return situationKey(kind === "pre" ? { cat: a, seat: +b } : { street: a, type: b }).label;
+}
+
+const handDate = (t) => (t ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+
+async function renderHandsSettings(el) {
+  const s = settings.hands;
+  let pool;
+  try {
+    pool = await handsPool();
+  } catch {
+    el.innerHTML = `<p class="hint">Your imported hands couldn't be read in this browser.</p>`;
+    return;
+  }
+  if (!pool.rows.length) {
+    el.innerHTML = `<p class="hint">Import your hand histories in the Hands tab: every decision you got wrong at the table is dealt here.</p>`;
+    return;
+  }
+  const pre = pool.all.filter((x) => x.kind === "pre").length;
+  const only = s.only ? pool.byId.get(s.only) : null;
+  el.innerHTML = `
+    ${s.only ? `<div class="onlyspot"><span>Only this decision: <b>${esc(only ? (only.kind === "pre" ? only.spot : `${cap(only.street)}, ${handDate(only.t)}`) : "not in your hands")}</b></span>
+      <button class="x" id="dr-unonly" title="Drill all your mistakes">×</button></div>` : ""}
+    ${s.leak && !s.only ? `<div class="onlyspot"><span>Only: <b>${esc(leakLabel(s.leak))}</b></span><button class="x" id="dr-unleak" title="Drill every situation">×</button></div>` : ""}
+    <p class="meta">${pool.all.length} mistake${pool.all.length === 1 ? "" : "s"} in ${pool.rows.length} hand${pool.rows.length === 1 ? "" : "s"}:
+      ${pre} preflop, ${pool.all.length - pre} after the flop (from the hands you analyzed).</p>
+    ${s.only ? "" : `<label>Streets <select id="dr-hstreets">
+      <option value="both">Preflop and after the flop</option><option value="pre">Preflop</option><option value="post">After the flop</option></select></label>`}
+    <label>Hands <select id="dr-hdeal">
+      <option value="mix">Yours and others in the same spot</option>
+      <option value="mine">Only the hand you had</option></select></label>
+    <p class="hint">Spots where you lost more EV come up more often. A mistake you get wrong here goes to Review mistakes.</p>`;
+  const $ = (id) => el.querySelector(id);
+  if ($("#dr-hstreets")) {
+    $("#dr-hstreets").value = s.streets;
+    $("#dr-hstreets").onchange = (e) => {
+      s.streets = e.target.value;
+      saveSettings();
+      deal();
+    };
+  }
+  $("#dr-hdeal").value = s.deal;
+  $("#dr-hdeal").onchange = (e) => {
+    s.deal = e.target.value;
+    saveSettings();
+    deal();
+  };
+  $("#dr-unonly")?.addEventListener("click", () => {
+    s.only = null;
+    renderHandsSettings(el);
+    deal();
+  });
+  $("#dr-unleak")?.addEventListener("click", () => {
+    s.leak = null;
+    saveSettings();
+    renderHandsSettings(el);
+    deal();
+  });
+}
+
+async function dealHands() {
+  const s = settings.hands;
+  const pool = await handsPool();
+  if (!pool.rows.length) return { message: "Import your hand histories in the Hands tab first: the decisions you got wrong at the table are dealt here." };
+  if (!pool.all.length) return { message: "No mistakes in your hands to drill. Analyze hands after the flop in the Hands tab to find more." };
+  let list = pool.all;
+  if (s.only) {
+    list = list.filter((x) => x.id === s.only);
+    if (!list.length) return { message: "That decision isn't in your hands any more. Clear it to drill all your mistakes." };
+  } else {
+    if (s.leak) list = list.filter((x) => handLeak(x) === s.leak);
+    if (s.streets !== "both") list = list.filter((x) => x.kind === s.streets);
+    if (!list.length) return { message: "None of your mistakes match these settings." };
+  }
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const item = pickWeighted(list, (x) => 0.25 + Math.sqrt(x.loss));
+    const mine = s.deal === "mine" || Math.random() < 0.5;
+    const q = item.kind === "pre" ? await handsPreQuestion(item, mine, false) : handsPostQuestion(item, mine, false);
+    if (q) return q;
+  }
+  return { message: "Couldn't deal one of your spots: the charts they were graded with may be gone." };
+}
+
+/** A preflop decision from your hands: your hand, another close one, or `combo`. */
+async function handsPreQuestion(item, mine, review, combo = null) {
+  if (!packOptions().some((p) => p.id === item.chart)) return null;
+  const { pack, spots } = await loadPack(item.chart);
+  const spot = spots.find((x) => sameList(x.history, item.history));
+  if (!spot) return null;
+  let c = combo || item.combo;
+  if (!combo && !mine) {
+    const close = closeClasses(spot);
+    if (close.length) c = pick(expandClass(pf.CLASSES[pickWeighted(close, (x) => pf.COMBOS[x] * spot.reach[x])]));
+  }
+  if (spot.reach[pf.CLASS_INDEX.get(handClass(c))] < 0.001) return null;
+  const q = preflopQuestion(item.chart, pack, spot, c, review);
+  const own = c === item.combo;
+  return {
+    ...q, src: "hands", pre: true, fromHand: item.key ? item : null, mine: own,
+    title: `${q.spotName} · ${own ? `your hand${item.t ? `, ${handDate(item.t)}` : ""}` : "a spot from your hands"}`,
+    key: { id: `hands|pre|${item.chart}|${item.history.join(",")}|${c}`, src: "hands", kind: "pre", chart: item.chart, history: item.history, combo: c, from: item.id },
+  };
+}
+
+/** A decision after the flop from an analyzed hand, from the solver's node saved with it. */
+function handsPostQuestion(item, mine, review, combo = null) {
+  const { node, names } = item;
+  let c = combo || item.combo;
+  if (!combo && !mine) {
+    const hands = nodeHands(node);
+    if (hands.length) c = pickWeighted(hands, (h) => h.reach).combo;
+  }
+  const at = node.combos.indexOf(c);
+  const row = at >= 0 ? node.hands[at] : null;
+  if (!row) return null;
+  const k = node.actions.length;
+  const own = c === item.combo;
+  return {
+    src: "hands", review, post: true, fromHand: item, mine: own, node, row, hand: { names, single: true },
+    steps: [], names, hero: node.player,
+    title: `${names.oop} vs ${names.ip} · ${own ? `your hand, ${handDate(item.t)}` : "a spot from your hands"}`,
+    spotName: `${names.oop} vs ${names.ip} on ${node.board.slice(0, 6)}`,
+    leak: { street: item.street, type: item.type },
+    actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
+    freq: row.slice(1, 1 + k), ev: row.slice(1 + k, 1 + 2 * k),
+    evNote: "EV is what the hand expects to win from here in bb, counting the chips already in the pot.",
+    pot: node.pot_bb, toCall: node.to_call_bb, combo: c, board: node.board,
+    lineText: item.line.length ? item.line.join(" › ") : "First to act on the flop.",
+    key: { id: `hands|post|${item.id}|${c}`, src: "hands", kind: "post", from: item.id, combo: c },
+  };
+}
+
 // ---- Review mistakes -----------------------------------------------------------------------
 
 /** Saved mistakes that can be dealt now: from this source, a chart that's available and the solve that's loaded. */
@@ -1228,13 +1423,44 @@ function reviewable() {
   const packs = new Set(packOptions().map((p) => p.id));
   return data.mistakes.filter((m) => m.src === settings.source
     && (m.src !== "preflop" || packs.has(m.pack))
-    && (m.src !== "live" || m.solve === live.key));
+    && (m.src !== "live" || m.solve === live.key)
+    && (m.src !== "hands" || (m.kind === "pre" ? packs.has(m.chart) : !handsCache.ids || handsCache.ids.has(m.from))));
 }
 
 function renderMistakeCount() {
   const el = ui.root.querySelector("#dr-mcount");
-  const n = reviewable().length;
-  if (el) el.textContent = n ? `(${n})` : "";
+  if (!el) return;
+  const list = reviewable();
+  const n = R.due(list, Date.now()).length;
+  el.textContent = n ? `(${n})` : "";
+  el.parentElement.title = list.length ? `${n} due now, ${list.length} saved` : "";
+}
+
+/** Due mistakes in the order to deal them: the most overdue first, the last one dealt last. */
+function dueOrder(list) {
+  const due = R.due(list, Date.now());
+  const i = due.findIndex((m) => m.id === ui.lastReview);
+  if (i >= 0 && due.length > 1) due.push(...due.splice(i, 1));
+  return due;
+}
+
+/** Deals the first mistake in `list` that can still be dealt, dropping the ones that can't. */
+async function dealMistake(list) {
+  for (const m of list) {
+    // A library flop that's gone can't be loaded; any other error is passed on, so a server
+    // that's down doesn't cost you your saved mistakes.
+    const q = await mistakeQuestion(m).catch((e) => {
+      if (m.src !== "flops") throw e;
+      return null;
+    });
+    if (q) {
+      ui.lastReview = m.id;
+      return q;
+    }
+    forget(m.id);
+    saveStore();
+  }
+  return null;
 }
 
 async function dealReview() {
@@ -1245,22 +1471,57 @@ async function dealReview() {
   for (;;) {
     const list = reviewable();
     if (!list.length) {
-      return { message: "No mistakes to review here. Hands you get wrong in New hands are saved here until you answer them correctly." };
+      return {
+        message: `No mistakes to review here. Hands you get wrong in New hands come back here ${R.RELEARN_MINUTES} minutes later,
+          then after ${R.DAYS.slice(0, -1).join(", ")} and ${R.DAYS.at(-1)} days while you keep answering them right.`,
+      };
     }
-    const m = pick(list);
-    // A library flop that's gone can't be loaded; any other error is passed on, so a server
-    // that's down doesn't cost you your saved mistakes.
-    const q = await mistakeQuestion(m).catch((e) => {
-      if (m.src !== "flops") throw e;
-      return null;
-    });
+    const now = Date.now();
+    let pool = dueOrder(list);
+    if (!pool.length) {
+      if (!ui.early) {
+        const next = R.upcoming(list, now)[0];
+        return {
+          message: `Nothing is due here right now. ${list.length === 1 ? "One mistake is" : `${list.length} mistakes are`} saved;
+            the next one is due ${R.whenText(R.dueAt(next), now)}. Reviewing early doesn't move a mistake on, unless at
+            least half its wait has passed.`,
+          early: true,
+        };
+      }
+      pool = R.upcoming(list, now).filter((m) => m.id !== ui.lastReview || list.length === 1);
+    }
+    const q = await dealMistake(pool);
     if (q) return q;
-    forget(m.id);
-    saveStore();
   }
 }
 
+/** Whether New hands is drilling one spot or situation picked in another tab. */
+function drillingOneSpot() {
+  if (settings.source === "preflop") return !!settings.preflop.line;
+  if (settings.source === "live") return !!settings.live.only;
+  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak);
+  return false;
+}
+
+/** In New hands, every few hands: a due mistake from this source, if there is one. */
+async function dealMixedReview() {
+  if (!settings.mix || drillingOneSpot()) return null;
+  if (++ui.sinceReview < MIX_EVERY) return null;
+  const due = dueOrder(reviewable());
+  if (!due.length) return null;
+  if (settings.source === "live" && (await liveContext()).message) return null;
+  const q = await dealMistake(due).catch(() => null);
+  if (q) ui.sinceReview = 0;
+  return q;
+}
+
 async function mistakeQuestion(m) {
+  if (m.src === "hands") {
+    const { byId } = await handsPool();
+    const item = byId.get(m.from);
+    if (m.kind === "pre") return handsPreQuestion(item || { id: m.from, chart: m.chart, history: m.history, combo: m.combo }, true, true, m.combo);
+    return item ? handsPostQuestion(item, true, true, m.combo) : null;
+  }
   if (m.src === "preflop") {
     if (!packOptions().some((p) => p.id === m.pack)) return null;
     const { pack, spots } = await loadPack(m.pack);
@@ -1325,7 +1586,7 @@ function handLog(steps, q, startBoard) {
 
 function questionHtml(q) {
   const review = q.review ? "Review · " : "";
-  if (q.src === "preflop") {
+  if (isPre(q)) {
     const { spot } = q;
     return `
       <p class="spotname">${review}${esc(q.title)}</p>
@@ -1400,7 +1661,7 @@ function renderResult(q) {
   const { choice, lossBb, grade: g } = q;
   const lossPct = q.pot > 0 ? (lossBb / q.pot) * 100 : 0;
   const best = q.ev[q.bestIndex];
-  const sign = q.src === "preflop";
+  const sign = isPre(q);
   const evText = (x) => `${sign && x >= 0 ? "+" : ""}${x.toFixed(2)}bb`;
   const gto = q.gtoFreq !== undefined;
   const rows = q.actions.map((a, i) => `<tr class="${i === choice ? "chosen" : ""}">
@@ -1419,13 +1680,15 @@ function renderResult(q) {
   const liveHand = q.src === "live" && !q.hand.single;
   const next = liveHand ? "Continue" : "Next hand";
   const links = [];
-  if (q.src === "preflop" && ui.hooks.onOpenPreflop) links.push(`<button id="dr-open" class="link">Open in the Preflop solver</button>`);
+  if (isPre(q) && ui.hooks.onOpenPreflop) links.push(`<button id="dr-open" class="link">Open in the Preflop solver</button>`);
   if (q.src === "flops" && ui.hooks.onOpenStudy) links.push(`<button id="dr-open" class="link">Open in Study</button>`);
   if (q.src === "live" && ui.hooks.onOpenSolver) links.push(`<button id="dr-open" class="link">Open in the Postflop solver</button>`);
-  const who = q.src === "preflop" ? pf.SEATS[q.spot.seat] : esc(q.names[q.hero]);
+  if (q.fromHand?.key && ui.hooks.onOpenHand) links.push(`<button id="dr-hand" class="link">Show ${q.mine ? "the" : "your"} hand</button>`);
+  const who = isPre(q) ? pf.SEATS[q.spot.seat] : esc(q.names[q.hero]);
 
   ui.root.querySelector("#dr-result").innerHTML = `
     <div class="verdict ${g.cls}"><b>${g.label}</b> · EV lost ${lossBb.toFixed(2)}bb (${lossPct.toFixed(1)}% of pot). ${why}</div>
+    ${scheduleNote(q)}
     <table class="combos result">
       <thead><tr><th>Action</th><th>${gto ? "Exploit" : "Solver frequency"}</th>${gto ? "<th>GTO</th>" : ""}<th>EV</th><th>Loss</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -1445,12 +1708,29 @@ function renderResult(q) {
   const res = ui.root.querySelector("#dr-result");
   res.querySelector("#dr-next").onclick = () => (liveHand ? nextLiveStep(q) : deal());
   res.querySelector("#dr-open")?.addEventListener("click", () => openElsewhere(q));
+  res.querySelector("#dr-hand")?.addEventListener("click", () => ui.hooks.onOpenHand(q.fromHand.key));
   const det = res.querySelector("#dr-range");
   det.ontoggle = () => {
     ui.rangeOpen = det.open;
     if (det.open) renderRange(q);
   };
   if (ui.rangeOpen) renderRange(q);
+}
+
+/** When a saved or reviewed mistake comes back. */
+function scheduleNote(q) {
+  const st = q.schedule;
+  if (!st) return "";
+  const when = R.whenText(st.due, Date.now());
+  const left = R.DAYS.length + 1 - st.box;
+  const text = {
+    saved: `Saved to Review mistakes: it comes back ${when}.`,
+    up: `Next review ${when}. Answer it right ${left === 1 ? "once more" : `${left} more times`}, spaced out, and it's learned.`,
+    early: `Right, but early: it's still due ${when}. A review moves a mistake on once at least half its wait has passed.`,
+    down: `It starts over: back ${when}.`,
+    learned: "Learned: you've answered it right after every wait, so it won't come back.",
+  }[st.step];
+  return text ? `<p class="schedule ${st.step}">${text}</p>` : "";
 }
 
 /** Against locks or a player type: how the best play differs from GTO with this hand. */
@@ -1494,7 +1774,7 @@ async function nextLiveStep(q) {
 
 function openElsewhere(q) {
   const cls = handClass(q.combo);
-  if (q.src === "preflop") ui.hooks.onOpenPreflop({ pack: q.packId, history: q.spot.history, cls });
+  if (isPre(q)) ui.hooks.onOpenPreflop({ pack: q.packId, history: q.spot.history, cls });
   else if (q.src === "flops") ui.hooks.onOpenStudy(q.spot.id, q.flop, q.node.path, cls);
   else {
     const path = q.key.history.map((step, i) => ({ step, label: q.key.labels[i] }));
@@ -1507,7 +1787,7 @@ function openElsewhere(q) {
 function renderRange(q) {
   const body = ui.root.querySelector("#dr-rangebody");
   if (!body) return;
-  if (q.src === "preflop") return renderPreflopRange(body, q);
+  if (isPre(q)) return renderPreflopRange(body, q);
   body.innerHTML = `${modeTabsHtml("dr-rmode")}<div class="rangewrap"><div id="dr-grid"></div><div id="dr-cell"></div></div><p id="dr-rnote" class="meta"></p>`;
   const view = ui.rangeView;
   view.focus = handClass(q.combo);
@@ -1622,7 +1902,8 @@ function renderStats() {
     ${statBlock(session)}
     <h3 class="statshead">${name}, all time</h3>
     ${statBlock(data.totals[settings.source])}
-    <p class="statlinks"><button class="link" id="dr-newsession">New session</button><button class="link" id="dr-reset">Reset all stats</button></p>`;
+    <p class="statlinks">${ui.hooks.onOpenProgress ? `<button class="link" id="dr-progress">Your progress</button>` : ""}<button class="link" id="dr-newsession">New session</button><button class="link" id="dr-reset">Reset all stats</button></p>`;
+  el.querySelector("#dr-progress")?.addEventListener("click", () => ui.hooks.onOpenProgress());
   el.querySelector("#dr-newsession").onclick = () => {
     session = newSession();
     renderStats();
@@ -1644,18 +1925,15 @@ function renderStats() {
   };
 }
 
+/** The situation of a decision; hands against a player type get their own rows. */
 function leakKey(e) {
-  if (e.src === "preflop") return { id: `pre|${e.cat}|${e.seat}`, label: `${PF_CAT[e.cat]}, ${pf.SEATS[e.seat]}` };
-  // Hands against a player type get their own rows: the best play there isn't GTO's.
-  const vs = e.vs ? `|${e.vs}` : "";
-  const name = e.vs ? ` · vs ${types.profileById(e.vs)?.name || e.vs}` : "";
-  return { id: `post|${e.street}|${e.type}${vs}`, label: `${cap(e.street)}, ${POST_TYPES[e.type]}${name}` };
+  return situationKey(e, (id) => types.profileById(id)?.name || id);
 }
 
 function leakRows(entries) {
   const map = new Map();
   for (const e of entries) {
-    if (e.src === "preflop" ? e.cat === undefined : !e.street) continue;
+    if (!hasSituation(e)) continue;
     const { id, label } = leakKey(e);
     let r = map.get(id);
     if (!r) map.set(id, (r = { id, label, n: 0, ok: 0, loss: 0 }));
@@ -1702,8 +1980,17 @@ function renderSide() {
 
 /** Sets up the drill for one situation from the leak report. */
 function drillLeak(id) {
+  leakSettings(id);
+  saveSettings();
+  refresh();
+}
+
+/** The settings that deal one situation of the leak report (an id from `leakKey`). */
+function leakSettings(id) {
   const [kind, a, b, vs] = id.split("|");
-  if (kind === "pre") {
+  if (settings.source === "hands" && !vs && handsCache.pool?.some((x) => handLeak(x) === id)) {
+    Object.assign(settings.hands, { leak: id, only: null, streets: "both" });
+  } else if (kind === "pre") {
     settings.source = "preflop";
     Object.assign(settings.preflop, { cats: [a], seat: pf.SEATS[+b], line: null });
   } else if (vs) {
@@ -1718,8 +2005,6 @@ function drillLeak(id) {
     Object.assign(settings.live, { streets: [a], only: null });
   }
   settings.mode = "new";
-  saveSettings();
-  refresh();
 }
 
 function renderSessionSummary() {

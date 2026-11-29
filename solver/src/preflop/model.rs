@@ -17,11 +17,14 @@
 //! kicker height). Everything goes back to raw equity as the stack-to-pot ratio goes to zero,
 //! where the hand is simply all-in.
 //!
-//! The numbers are fit to postflop solves of six spots (BTN and CO opens against the BB, CO
-//! against a BTN call, SB against the BB, and 3-bet pots between BB and BTN and BTN and CO, on
-//! 9 to 18 flops each): every hand class's average share of the pot against what the model
-//! predicts from its preflop equity against each hand in the other range. The fit explains
-//! about 86% of the variance between hand classes in single-raised pots and 88% in 3-bet pots;
+//! The numbers are fit to postflop solves of eleven spots on 9 to 18 flops each: every hand
+//! class's average share of the pot against what the model predicts from its preflop equity
+//! against each hand in the other range. Six spots have hand-written ranges (BTN and CO opens
+//! against the BB, CO against a BTN call, SB against the BB, and 3-bet pots between BB and BTN
+//! and BTN and CO); five are the blind and button pots with both ranges taken from the bundled
+//! 100bb chart (BTN and SB opens called by the BB, and 3-bet pots BB vs BTN, SB vs BTN and BB
+//! vs SB), so the model is fit where the chart's own ranges meet. The fit explains about 84% of
+//! the variance between hand classes in single-raised pots and 88% in 3-bet pots;
 //! `scripts/fit_realization.py` reproduces it.
 //!
 //! Three-way pots use three-way all-in equity, plus two thirds of the heads-up position edge
@@ -44,16 +47,16 @@ pub struct Params {
 
 const ALL_IN: Params = Params { alpha: 1.0, cubic: 0.0, position: 0.0, initiative: 0.0, play: [0.0; 4] };
 
-/// Fit on 3-bet pots (SPR about 4.8).
+/// Fit on 3-bet pots (SPR about 4.7).
 const THREE_BET: (f64, Params) = (
-    4.78,
-    Params { alpha: 0.113, cubic: 23.014, position: 0.0539, initiative: 0.0474, play: [0.006, 0.158, 0.127, -0.032] },
+    4.66,
+    Params { alpha: 0.419, cubic: 20.316, position: 0.0580, initiative: 0.0414, play: [0.043, 0.124, 0.051, -0.030] },
 );
 
-/// Fit on single-raised pots (SPR about 16.7).
+/// Fit on single-raised pots (SPR about 16.8).
 const SINGLE_RAISED: (f64, Params) = (
-    16.66,
-    Params { alpha: 0.196, cubic: 18.134, position: 0.0516, initiative: 0.0044, play: [0.060, 0.172, 0.027, 0.040] },
+    16.75,
+    Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] },
 );
 
 fn lerp(a: &Params, b: &Params, t: f64) -> Params {

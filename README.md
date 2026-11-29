@@ -16,6 +16,14 @@ It has three parts:
      decision by the EV it loses against the solution. It can play whole hands against your own
      solve, shows which situations cost you the most, and replays the hands you got wrong (see
      [Drill](#drill)).
+   - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
+     or week, the situations that cost you the most and whether each one is getting better,
+     your grades, streets, seats and sessions (see [Progress](#progress)).
+   - **Hands** imports your own hand histories (PokerStars, GGPoker) and grades every decision
+     you made against the solver: preflop against the charts at once, and after the flop by
+     solving the hand's flop on the local server. It lists your costliest hands and situations,
+     replays each hand with the solver's play at your decisions, and sends your mistakes to the
+     Drill (see [Hands](#hands)).
    - **Study** is a strategy browser: the 13×13 grid shows each hand class's action mix (or
      its EV or equity), you can step through the action tree, and hovering a cell shows every
      combo's frequencies, EVs and equity. Each node also shows both ranges' equity, EV and
@@ -33,12 +41,13 @@ It has three parts:
      bundled charts, or solve your own stack depth, bet sizes and rake with the local server.
      Any heads-up pot it reaches opens in the Postflop solver with both ranges filled in.
    - **Postflop solver** solves any spot you set up (ranges, board, pot, stacks, bet sizes,
-     rake) on your own machine and lets you browse the whole tree: flop, turn and river, on any turn or river
-     card, with a report of the strategy on every card. You can also **lock** how a player plays
-     at any decision (see [Node locking](#node-locking)), or make them play like a common
-     **player type** such as a calling station or a nit everywhere (see
-     [Player types](#player-types)), and solve again to find the best exploit, side by side
-     with GTO. Needs the local server below.
+     rake: pick no rake, the charts' rake or the rake measured at each stake in your hands, or
+     type one in; a cap of 0 means no cap) on your own machine and lets you browse the whole
+     tree: flop, turn and river, on any turn or river card, with a report of the strategy on
+     every card. You can also **lock** how a player plays at any decision (see
+     [Node locking](#node-locking)), or make them play like a common **player type** such as a
+     calling station or a nit everywhere (see [Player types](#player-types)), and solve again
+     to find the best exploit, side by side with GTO. Needs the local server below.
    - **Ranges** shows the preflop ranges each spot was solved with.
    - **Multiway solver** solves three-way pots, the ones you see all the time in live and
      low-stakes games: set up three ranges and a board, then browse every player's strategy,
@@ -94,6 +103,9 @@ solver. Pick where the spots come from:
   for it, turn and river cards come at random, and at showdown you see what they had. Pick
   your seat and the streets you decide on; the solver plays your hand on the others. Needs
   pt-server.
+- **Your hands**: the decisions you got wrong in the hands you imported in the Hands tab,
+  preflop and (for hands you analyzed) after the flop. Spots that cost you more come up more
+  often, dealt with the hand you had or another hand in the same spot.
 
 **Play against** picks who the other player is in **Your solve**:
 
@@ -122,7 +134,12 @@ Postflop solver. Keys 1 to 9 pick an action and Space goes on.
   facing a bet, river checked to you, and so on), the costliest first; click one to drill only
   that. **Summary** shows the session's grades, its most expensive decisions and the same
   breakdown.
-- **Review mistakes** deals the decisions you got wrong again, until you get them right.
+- **Review mistakes** brings back the decisions you got wrong on a spaced-repetition schedule:
+  10 minutes after the mistake, then 1, 3, 7, 16 and 35 days after each right answer, and then
+  it's learned and leaves the queue. A wrong answer starts it over, and a right answer in the
+  first half of the wait doesn't move it on, so reviewing early can't rush it. The tab counts
+  what's due; when nothing is, you can review the next ones early. With **Mix in due reviews**
+  (on by default), New hands deals a due mistake every few hands too.
 - **From the solver tabs.** **Drill this spot** in the Preflop solver and **Drill this
   decision** in the Postflop solver drill that exact decision; **Play whole hands in the
   Drill** starts hands on the Postflop solver's spot.
@@ -130,6 +147,75 @@ Postflop solver. Keys 1 to 9 pick an action and Space goes on.
 If you take an action the solver never takes with your hand, it has no strategy for your hand
 after it, so a whole hand goes on as if you'd made the solver's play (the hand log shows
 both). A fold always ends the hand. Stats and saved mistakes are kept in your browser.
+
+## Progress
+
+The **Progress** tab shows how your drilling is going, from the same decisions the Drill scores.
+Pick the window (7, 30 or 90 days, or all time) and the drills to count; everything on the page
+follows that choice.
+
+- **Tiles**: decisions, how many were correct, and the EV you lost per decision in bb and as a
+  share of the pot, with the change against the window before (e.g. the 30 days before).
+- **Charts**: correct answers and EV lost per decision, per day (per week or month over longer
+  windows). Hover for the numbers, or show either chart as a table.
+- **Where you lose the most**: every situation you drilled (BB facing an open, river facing a
+  bet, and so on), costliest first, with your accuracy, the bb you lost per decision and in
+  total, and a trend: your accuracy in your later decisions there against your earlier ones
+  ("Better, +12 pts"). Open a situation to see its spots (e.g. BB vs BTN open and BB vs CO
+  open), click it to show only that situation in the tiles and charts, or press **Drill** to
+  drill it.
+- **Grades, streets and seats**: your mix of correct answers, small mistakes, mistakes and
+  blunders, and how you do on each street and in each seat (in or out of position after the
+  flop).
+- **Recent sessions**: runs of decisions with less than 30 minutes between them.
+- **Mistakes to review**: how many saved mistakes are due now and in the next 7 days, how many
+  you've learned, how often you answered reviews right in the window, and per drill a
+  **Review** button that opens Review mistakes.
+
+The Drill keeps your last 10,000 decisions in full. Older ones are folded into daily totals, so
+the tiles and charts keep counting them, while the situation breakdowns cover the last 10,000.
+If you've imported hands, an **At the table** panel shows how you played them in the same
+window.
+
+## Hands
+
+The **Hands** tab grades the hands you actually played. Drop in the hand history files your
+site saves (or paste hands): PokerStars (including Zoom) and GGPoker's PokerCraft exports,
+No-Limit Hold'em cash games. Other sites that write the PokerStars format often work too.
+Hands are kept in your browser (IndexedDB), and importing the same file twice adds nothing.
+
+- **Preflop**, every decision you made is found in a Preflop solver chart and graded by the EV
+  it lost there, like a Drill answer. The chart is the one closest to the hand's stack depth
+  (raked if the stake takes rake), or one you pick. Sizes the chart doesn't have are taken as
+  its nearest size (a 3bb open is played as the chart's 2.5bb open), and the hand says so when
+  they differ a lot. Hands that don't fit a 6-max chart aren't graded and are counted with the
+  reason: heads-up, straddles, extra blinds, antes, an early seat of a full-ring table entering
+  the pot, or a line the chart doesn't have (a limp in a raise-or-fold chart, a cold call of a
+  3-bet).
+- **After the flop**, a hand that sees a flop heads-up can be solved on pt-server: **Analyze
+  the flop, turn and river** sets up the spot with both ranges from the chart, the hand's real
+  pot and stacks, the usual bet sizes plus the ones the hand used, and the rake of the hand's
+  stake (below; the chart's rake until there are enough hands to measure it), solves it (a
+  minute or a few) and grades each of your decisions in it. **Analyze the next 5** does the
+  biggest pots first. If the chart never plays your hand that way preflop, it's added to your
+  range at a low weight so the solver has a strategy for it. Analyzing replaces the solve that's
+  open in the Postflop solver tab (and needs no other solve to be running).
+- **Rake**, measured from your hands for every stake you played: the share of the pot taken
+  below the cap, the cap (the most taken from one pot, once two pots that would have paid more
+  were taken exactly that), whether pots that end before the flop are raked ("no flop, no
+  drop"), and the rake you paid, shared by what you put in each pot ("weighted contributed"),
+  per 100 hands once you have 100. A stake counts as raked if any of its hands was, so hands
+  that end before the flop at a no-flop-no-drop table still get a raked chart. The numbers are
+  marked rough under 20 raked hands, and flops are only solved with them from 20 on.
+- **The page**: tiles for your hands, preflop EV lost (per 100 hands once you have 100),
+  preflop accuracy, EV lost per analyzed hand after the flop and your result; the situations
+  where you lose the most, with **Drill**; and your hands, sorted by EV lost (or newest, pot
+  size or result). Click a hand to replay it street by street: each of your decisions shows its
+  grade and the solver's frequencies and EVs for your hand, with **Drill this spot** and a link to
+  the same spot in the Preflop or Postflop solver.
+
+Your mistakes go to the Drill's **Your hands** source, and drilling them shows up on the
+Progress tab like any other drill.
 
 ## Node locking
 
@@ -270,6 +356,16 @@ reaches a flop you get every player's range, and a heads-up pot that isn't all-i
 (and bet sizes from the matching bundled spot) so you only pick a board. A three-way pot has
 **Open in Multiway solver** instead, which does the same in the Multiway solver.
 
+Under each chart, **Compared with published charts** shows how often each seat plays on (calls
+or raises) in the spots where most of the money changes hands: the CO, BTN and SB opens, the BB
+and SB against a BTN open, the BB against an SB open, and the BTN and SB against a 3-bet. Each
+sits next to the range published solver charts give for raked 100bb games, marked within,
+tighter or looser; click one to open it. A raked chart also gets a **No rake** column, from
+the bundled chart with the same settings and no rake, showing what the rake changes in each
+spot. The published numbers and their sources are in
+`web/data/preflop/reference.json`, and `python3 scripts/calibration/preflop_check.py
+web/data/preflop/100bb-rake.json` prints the same comparison for any chart.
+
 The bundled charts in `web/data/preflop/` all use 2.5bb opens (3bb from the SB, which raises
 or folds), 3-bets to 3x the open in position and 4x out of position (plus one open per caller
 when squeezing), 4-bets to 2.2x in position and 2.5x out, and all-in as an option from the
@@ -282,7 +378,8 @@ when squeezing), 4-bets to 2.2x in position and 2.5x out, and all-in as an optio
 | 50bb, rake | 50bb | 5%, capped at 3bb |
 | 200bb, rake | 200bb | 5%, capped at 3bb |
 
-To solve other settings, run pt-server and use **New solve** in the tab, or the command line:
+To solve other settings, run pt-server and use **New solve** in the tab (its **Rake** picker has
+the same presets as the Postflop solver's), or the command line:
 
 ```sh
 cd solver
@@ -338,8 +435,15 @@ solve takes under a minute.
   better than offsuit ones. The model is fit separately for single-raised and 3-bet pots and
   slides toward raw equity as the stack-to-pot ratio gets smaller; three-way pots use
   three-way equity with two thirds of the position and playability terms. The numbers are in
-  `solver/src/preflop/model.rs`; `scripts/fit_realization.py` refits them from the library and
-  the extra spots in `scripts/calibration/` (`run.sh` solves those).
+  `solver/src/preflop/model.rs`, fit to eleven spots solved on 9 to 18 flops each: the
+  library's spots, a few with hand-written ranges in `scripts/calibration/`, and five blind and
+  button pots whose ranges both come from the bundled 100bb chart (`*_chart.json`: the BTN and
+  SB opening against the BB, and 3-bet pots BB against BTN, SB against BTN and BB against SB),
+  so the model is fit where the chart's own ranges meet. To refit it, solve the spots with
+  `scripts/calibration/run.sh DIR`, run `python3 scripts/fit_realization.py --extract DIR`
+  (spots without solves in `DIR` keep their saved data), copy the new numbers into `model.rs`,
+  rebuild and re-solve the charts. `preflop_check.py CHART --spots scripts/calibration` writes
+  the chart-based spots again from a new chart.
 
 ## Multiway solver
 
@@ -352,10 +456,10 @@ player's strategy and everyone's equity on every turn or river card.
 1. Pick a preset under **Start from** (CO opens and BTN and BB call, BTN opens and the blinds
    call, UTG opens and BTN and BB call, or a limped pot), or open a three-way pot from the
    Preflop solver. Players are listed in the order they act after the flop.
-2. Set the board, pot, stacks, rake and bet sizes. Each player has their own bet sizes per
-   street; an empty box means that player only checks there (no leads). Raises are shared,
-   and **Raises per street** caps them. The line under the sizes shows how big the tree is
-   and how much memory it needs, as you type.
+2. Set the board, pot, stacks, rake (a preset, as in the Postflop solver) and bet sizes. Each
+   player has their own bet sizes per street; an empty box means that player only checks there
+   (no leads). Raises are shared, and **Raises per street** caps them. The line under the
+   sizes shows how big the tree is and how much memory it needs, as you type.
 3. Press **Solve**. The progress line shows the accuracy (exploitability, % of the pot) as it
    drops; **Stop** keeps the strategy so far. When it's done, click actions to walk the tree.
 
@@ -462,10 +566,15 @@ representative per texture.
 - The Preflop solver's charts are only as good as its postflop model: it values each hand from
   a fit to postflop solves instead of playing the flop out, so expect them to differ from
   full-game solvers by a few percent of hands at the edges of ranges. At 100bb without rake
-  it opens 16% of hands UTG, 20% HJ, 25% CO, 37% BTN and 40% SB, and the BB defends 56%
-  against a BTN open (41% calls, 15% 3-bets); next to published solver charts that's a little
-  tight on the BTN and SB. The tree also leaves out some lines: one raise size per level,
-  limps only from the SB, and at most three players see a flop.
+  it opens 16% of hands UTG, 20% HJ, 26% CO, 40% BTN and 42% SB, and the BB defends 55%
+  against a BTN open (40% calls, 15% 3-bets), both within published ranges. With rake it plays
+  tighter than published raked charts in a few blind and button spots: the BB defends 42%
+  against a BTN open (published: 52% to 58%), the BTN continues 35% of the time against an SB
+  3-bet (45% to 50%), and the BTN opens 39% (40% to 50%). One likely reason is that the
+  postflop solves the model is fit to have no turn or river raises, which understates what the
+  player defending can win; the Preflop solver tab shows the comparison for every chart. The
+  tree also leaves out some lines: one raise size per level, limps only from the SB, and at
+  most three players see a flop.
 
 ## Solver API
 
@@ -513,7 +622,8 @@ the extra bets and raises come from the weakest hands. Situations without a rule
 ## Roadmap
 
 - Rebuild the library's spots from the preflop solver's ranges.
-- Calibrate the preflop solver's postflop model on more spots and flops.
+- Calibrate the preflop solver's postflop model on postflop trees with turn and river raises,
+  to close the gap to published raked charts in blind against button spots.
 - Aggregated turn and river reports across many flops.
 - Multiway: node locking and drills on three-way solves, and suit isomorphism to make
   two-tone and monotone flops faster.

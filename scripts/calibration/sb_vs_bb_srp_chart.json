@@ -1,0 +1,30 @@
+{
+  "id": "sb_vs_bb_srp_chart",
+  "name": "SB vs BB, single-raised pot",
+  "description": "SB raise, BB call, with both ranges from the preflop chart 100bb.json. Used to fit the preflop solver's postflop model.",
+  "oop": "SB",
+  "ip": "BB",
+  "pot_bb": 6.0,
+  "stack_bb": 97.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.999,Q2s:0.017,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s,J5s,J4s:0.003,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s,A9o,K9o,Q9o,J9o,T9o,99,98s,97s,96s,95s:0.001,A8o,K8o:0.999,88,87s,86s,85s:0.889,A7o,K7o:0.001,77,76s,75s:0.865,A6o,66,65s,A5o,55,A4o,44,33,22",
+    "ip": "ATs,A9s,A8s,A7s,A6s,A5s:0.375,A4s:0.42,A3s:0.173,A2s:0.006,KQs:0.927,KJs:0.77,KTs:0.032,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,KQo:0.326,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s,Q2s,KJo,QJo:0.001,JTs,J9s,J8s,J7s,J6s,J5s,J4s,J3s,J2s,ATo:0.192,KTo,QTo:0.959,JTo:0.008,T9s,T8s,T7s,T6s,T5s,T4s,T3s,T2s,A9o,K9o,Q9o,J9o:0.999,T9o:0.001,97s,96s,95s,94s,93s,92s,A8o,K8o,Q8o:0.997,J8o:0.995,T8o:0.001,98o:0.004,87s:0.001,86s,85s,84s,83s,82s,A7o,K7o,Q7o,J7o:0.999,T7o:0.879,97o:0.987,87o:0.992,76s:0.002,75s,74s,73s,72s,A6o,K6o,Q6o,96o:0.998,86o,76o,65s:0.489,64s,63s,62s,A5o,K5o,Q5o:0.997,75o,65o,55:0.001,54s,53s,52s,A4o:0.999,K4o:0.998,54o,44,43s,42s,A3o:0.997,K3o:0.556,33,32s,A2o:0.34,22"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  }
+}

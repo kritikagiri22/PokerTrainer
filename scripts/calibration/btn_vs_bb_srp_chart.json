@@ -1,0 +1,30 @@
+{
+  "id": "btn_vs_bb_srp_chart",
+  "name": "BTN vs BB, single-raised pot",
+  "description": "BTN raise, BB call, with both ranges from the preflop chart 100bb.json. Used to fit the preflop solver's postflop model.",
+  "oop": "BB",
+  "ip": "BTN",
+  "pot_bb": 5.5,
+  "stack_bb": 97.5,
+  "ranges": {
+    "oop": "ATs:0.999,A9s,A8s,A7s,A6s,A4s:0.013,A3s:0.811,A2s:0.996,KQs:0.076,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s,Q2s,KJo:0.756,J9s,J8s,J7s,J6s,J5s,J4s,J3s,J2s,ATo,KTo,QTo:0.184,T9s:0.001,T8s,T7s,T6s,T5s,T4s,T3s,T2s,A9o,K9o,Q9o,J9o:0.814,T9o:0.329,98s:0.001,97s,96s,95s,94s,93s,92s:0.992,A8o,K8o,Q8o:0.998,J8o:0.989,T8o:0.999,98o:0.331,87s:0.001,86s,85s,84s,83s:0.999,82s:0.994,A7o,K7o,87o:0.999,76s:0.975,75s,74s,73s,A6o,K6o:0.999,65s,64s,63s,62s:0.998,A5o,54s,53s,52s,A4o,44,43s,42s,A3o,33,32s:0.996,A2o,22",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s:0.011,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.899,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s,J5s:0.999,J4s:0.042,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s,T5s:0.001,A9o,K9o,Q9o,J9o,T9o:0.818,99,98s,97s,96s:0.998,A8o,88,87s,86s,A7o,77,76s,75s:0.004,A6o:0.999,66,65s,A5o,55,A4o:0.024,44,33,22"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  }
+}
