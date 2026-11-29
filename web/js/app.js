@@ -6,9 +6,11 @@ import { initReports } from "./reports.js";
 import { initSolver, prefillSolver, openSolverAt, refreshSolver } from "./solver.js";
 import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
 import { initSimplify } from "./simplifyview.js";
+import { initProgress, refreshProgress } from "./progressview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
+  progress: document.getElementById("view-progress"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
@@ -34,6 +36,7 @@ function show(name, { refresh = true } = {}) {
   // The Solver and the Drill share the solve on pt-server: catch up with what the other changed.
   if (refresh && name === "solver") return started[name].then(() => refreshSolver(views.solver));
   if (refresh && name === "drill") return started[name].then(() => refreshDrill());
+  if (refresh && name === "progress") return started[name].then(() => refreshProgress());
   return started[name];
 }
 
@@ -81,7 +84,8 @@ function start(name) {
   if (name === "pfsolver") return initPreflopSolver(views.pfsolver, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
-  return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop });
+  if (name === "progress") return initProgress(views.progress, { onDrill: drill });
+  return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress") });
 }
 
 document.querySelectorAll("header nav button").forEach((b) => (b.onclick = () => show(b.dataset.view)));

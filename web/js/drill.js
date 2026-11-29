@@ -20,24 +20,16 @@ import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as pf from "./pfpack.js";
 import { showdown } from "./handeval.js";
 import * as types from "./profiles.js";
+import { PF_CATS, GRADES, leakKey as situationKey, archive } from "./progress.js";
 
 const STORE = "pokertrainer.drill.v1";
 const SETTINGS = "pokertrainer.drill.settings.v1";
 const PTYPE_PREFS = "pokertrainer.ptype.v1"; // shared with the Postflop solver tab
-const LOG_MAX = 3000;
+const LOG_MAX = 10000; // older decisions are folded into daily totals for the Progress tab
 const RECENT_MAX = 30;
 const MISTAKES_PER_SOURCE = 200;
 
 const SOURCES = [["preflop", "Preflop"], ["flops", "Flops"], ["live", "Your solve"]];
-const PF_CATS = [
-  ["open", "Opens"],
-  ["vsopen", "Facing an open"],
-  ["squeeze", "Squeeze spots"],
-  ["vs3b", "Facing a 3-bet"],
-  ["vs4b", "Facing a 4-bet or more"],
-];
-const PF_CAT = Object.fromEntries(PF_CATS);
-const POST_TYPES = { first: "first to act", checked: "checked to you", bet: "facing a bet", raise: "facing a raise" };
 const STREETS = ["flop", "turn", "river"];
 const CARD_RANKS = "23456789TJQKA";
 const CARD_SUITS = "cdhs"; // pt-server's card ids are 4 * rank + suit, clubs first
@@ -136,7 +128,7 @@ export function grade(lossBb, potBb, freq) {
 // ---- Stored stats ------------------------------------------------------------------------
 
 function emptyStore() {
-  return { totals: {}, log: [], recent: [], mistakes: [] };
+  return { totals: {}, log: [], daily: {}, recent: [], mistakes: [] };
 }
 
 function loadStore() {
@@ -211,8 +203,11 @@ function record(q, choice, lossBb, g) {
   session.decisions.push({ ...entry, leak: q.leak });
   data.recent.unshift(entry);
   data.recent = data.recent.slice(0, RECENT_MAX);
-  data.log.push({ t: Date.now(), src: q.src, ...q.leak, loss: entry.loss, ok: g.cls === "good" ? 1 : 0 });
-  if (data.log.length > LOG_MAX) data.log.splice(0, data.log.length - LOG_MAX);
+  data.log.push({
+    t: Date.now(), src: q.src, ...q.leak, loss: entry.loss, lp: entry.lossPct, ok: g.cls === "good" ? 1 : 0, g: GRADES.indexOf(g.label),
+    ...(q.spotName ? { spot: q.spotName } : {}), ...(q.src === "preflop" ? {} : { pos: q.hero }),
+  });
+  data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
   if (q.key) {
     if (q.review) {
       if (g.cls === "good") forget(q.key.id);
@@ -314,6 +309,7 @@ export async function refreshDrill() {
  *   {preflop: {pack, history}}       one decision of a preflop chart
  *   {live: {only, solution}}         the solve on pt-server: whole hands, or `only` one decision
  *                                    ({history, labels})
+ *   {leak: id}                       one situation of the leak report, e.g. "pre|vsopen|5"
  */
 export function openDrill(spec) {
   if (!ui.ready) {
@@ -326,7 +322,9 @@ export function openDrill(spec) {
 
 function applySpec(spec) {
   settings.mode = "new";
-  if (spec.preflop) {
+  if (spec.leak) {
+    leakSettings(spec.leak);
+  } else if (spec.preflop) {
     settings.source = "preflop";
     settings.preflop.pack = spec.preflop.pack;
     settings.preflop.line = spec.preflop.history;
@@ -897,6 +895,7 @@ function preflopQuestion(packId, pack, spot, combo, review) {
   return {
     src: "preflop", review, packId, pack, spot, c, combo,
     title: `${spotName(spot)} · ${meta?.name || "preflop"}`,
+    spotName: spotName(spot),
     leak: { cat: spot.cat, seat },
     actions: node.a.map((a, i) => ({ text: pfActionText(spot, i), color: pf.actionColor(node.a, i) })),
     freq, ev, evNote: "EV is in bb compared with folding now: what's already in the pot is gone either way.",
@@ -1021,6 +1020,7 @@ function flopQuestion(spot, flop, sol, node, hand, review) {
     names: { oop: spot.oop, ip: spot.ip },
     hero: node.player,
     title: spot.name,
+    spotName: spot.name,
     leak: { street: "flop", type: postflopType(node, steps) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
     freq: hand.strat, ev: hand.ev,
@@ -1189,6 +1189,7 @@ function liveQuestion(hand, node, row, review) {
     src: "live", review, hand, node, row,
     steps: hand.steps.slice(), names: hand.names, hero: node.player,
     title: `${hand.names.oop} vs ${hand.names.ip} · ${againstText(hand)}`,
+    spotName: `${hand.names.oop} vs ${hand.names.ip} on ${hand.status.board}`,
     leak: { street, type: postflopType(node, hand.steps), ...(hand.typed && node.player !== hand.typed.player ? { vs: hand.typed.id } : {}) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
     freq: row.slice(1, 1 + k), ev: row.slice(1 + k, 1 + 2 * k),
@@ -1622,7 +1623,8 @@ function renderStats() {
     ${statBlock(session)}
     <h3 class="statshead">${name}, all time</h3>
     ${statBlock(data.totals[settings.source])}
-    <p class="statlinks"><button class="link" id="dr-newsession">New session</button><button class="link" id="dr-reset">Reset all stats</button></p>`;
+    <p class="statlinks">${ui.hooks.onOpenProgress ? `<button class="link" id="dr-progress">Your progress</button>` : ""}<button class="link" id="dr-newsession">New session</button><button class="link" id="dr-reset">Reset all stats</button></p>`;
+  el.querySelector("#dr-progress")?.addEventListener("click", () => ui.hooks.onOpenProgress());
   el.querySelector("#dr-newsession").onclick = () => {
     session = newSession();
     renderStats();
@@ -1644,12 +1646,9 @@ function renderStats() {
   };
 }
 
+/** The situation of a decision; hands against a player type get their own rows. */
 function leakKey(e) {
-  if (e.src === "preflop") return { id: `pre|${e.cat}|${e.seat}`, label: `${PF_CAT[e.cat]}, ${pf.SEATS[e.seat]}` };
-  // Hands against a player type get their own rows: the best play there isn't GTO's.
-  const vs = e.vs ? `|${e.vs}` : "";
-  const name = e.vs ? ` · vs ${types.profileById(e.vs)?.name || e.vs}` : "";
-  return { id: `post|${e.street}|${e.type}${vs}`, label: `${cap(e.street)}, ${POST_TYPES[e.type]}${name}` };
+  return situationKey(e, (id) => types.profileById(id)?.name || id);
 }
 
 function leakRows(entries) {
@@ -1702,6 +1701,13 @@ function renderSide() {
 
 /** Sets up the drill for one situation from the leak report. */
 function drillLeak(id) {
+  leakSettings(id);
+  saveSettings();
+  refresh();
+}
+
+/** The settings that deal one situation of the leak report (an id from `leakKey`). */
+function leakSettings(id) {
   const [kind, a, b, vs] = id.split("|");
   if (kind === "pre") {
     settings.source = "preflop";
@@ -1718,8 +1724,6 @@ function drillLeak(id) {
     Object.assign(settings.live, { streets: [a], only: null });
   }
   settings.mode = "new";
-  saveSettings();
-  refresh();
 }
 
 function renderSessionSummary() {

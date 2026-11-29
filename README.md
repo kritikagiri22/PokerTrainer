@@ -16,6 +16,9 @@ It has three parts:
      decision by the EV it loses against the solution. It can play whole hands against your own
      solve, shows which situations cost you the most, and replays the hands you got wrong (see
      [Drill](#drill)).
+   - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
+     or week, the situations that cost you the most and whether each one is getting better,
+     your grades, streets, seats and sessions (see [Progress](#progress)).
    - **Study** is a strategy browser: the 13×13 grid shows each hand class's action mix (or
      its EV or equity), you can step through the action tree, and hovering a cell shows every
      combo's frequencies, EVs and equity. Each node also shows both ranges' equity, EV and
@@ -130,6 +133,30 @@ Postflop solver. Keys 1 to 9 pick an action and Space goes on.
 If you take an action the solver never takes with your hand, it has no strategy for your hand
 after it, so a whole hand goes on as if you'd made the solver's play (the hand log shows
 both). A fold always ends the hand. Stats and saved mistakes are kept in your browser.
+
+## Progress
+
+The **Progress** tab shows how your drilling is going, from the same decisions the Drill scores.
+Pick the window (7, 30 or 90 days, or all time) and the drills to count; everything on the page
+follows that choice.
+
+- **Tiles**: decisions, how many were correct, and the EV you lost per decision in bb and as a
+  share of the pot, with the change against the window before (e.g. the 30 days before).
+- **Charts**: correct answers and EV lost per decision, per day (per week or month over longer
+  windows). Hover for the numbers, or show either chart as a table.
+- **Where you lose the most**: every situation you drilled (BB facing an open, river facing a
+  bet, and so on), costliest first, with your accuracy, the bb you lost per decision and in
+  total, and a trend: your accuracy in your later decisions there against your earlier ones
+  ("Better, +12 pts"). Open a situation to see its spots (e.g. BB vs BTN open and BB vs CO
+  open), click it to show only that situation in the tiles and charts, or press **Drill** to
+  drill it.
+- **Grades, streets and seats**: your mix of correct answers, small mistakes, mistakes and
+  blunders, and how you do on each street and in each seat (in or out of position after the
+  flop).
+- **Recent sessions**: runs of decisions with less than 30 minutes between them.
+
+The Drill keeps your last 10,000 decisions in full. Older ones are folded into daily totals, so
+the tiles and charts keep counting them, while the situation breakdowns cover the last 10,000.
 
 ## Node locking
 
