@@ -19,7 +19,9 @@
 
 import { cardsHtml, handClass, expandClass, splitCards } from "./cards.js";
 import { renderGrid } from "./grid.js";
-import { loadIndex, loadSolution, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies } from "./data.js";
+import { loadIndex, loadSolution, hasFlop, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies } from "./data.js";
+import { flopShares, shuffleSuits } from "./flops.js";
+import { spotGroups, shortName, shareText } from "./spotlist.js";
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as pf from "./pfpack.js";
 import { showdown } from "./handeval.js";
@@ -499,8 +501,9 @@ function renderFlopSettings(el) {
   }
   const chosen = new Set(s.spots || spots.map((x) => x.id));
   el.innerHTML = `
-    <fieldset id="dr-spots"><legend>Spots</legend>
-      ${spots.map((x) => `<label class="check"><input type="checkbox" value="${x.id}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("")}
+    <fieldset id="dr-spots"><legend>Spots <small>(as often as they come up)</small></legend>
+      ${spotGroups(spots).map(([label, list]) => `<div class="dr-group"><b>${label}</b>
+        ${list.map((x) => `<label class="check"><input type="checkbox" value="${x.id}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(shortName(x))}${x.share ? ` <small>${shareText(x.share)}</small>` : ""}</label>`).join("")}</div>`).join("")}
     </fieldset>
     <label>Your seat <select id="dr-fseat">
       <option value="both">Either player</option><option value="oop">Out of position</option><option value="ip">In position</option>
@@ -510,7 +513,8 @@ function renderFlopSettings(el) {
       <option value="facing">Facing a bet or raise</option>
       <option value="all">Any flop decision</option>
     </select></label>
-    <p class="hint">${spots.reduce((n, x) => n + x.flops.length, 0)} solved flops. Turn and river decisions are in Your solve.</p>`;
+    <p class="hint">${spots.reduce((n, x) => n + x.flops.length, 0)} solved flops. Spots come up as often as they do at the table, and
+      each flop as often as the flops it stands for, in random suits. Turn and river decisions are in Your solve.</p>`;
   el.querySelector("#dr-spots").onchange = () => {
     s.spots = [...el.querySelectorAll("#dr-spots input:checked")].map((x) => x.value);
     saveSettings();
@@ -1012,6 +1016,7 @@ function seatStrip(spot) {
 // ---- Flops (the solved library) ------------------------------------------------------------
 
 function flopNodeMatches(node, s) {
+  if (node.actions.length < 2) return false; // e.g. the preflop caller checking to the raiser: no choice
   if (s.seat !== "both" && node.player !== s.seat) return false;
   if (s.depth === "first") return node.path.length === 0 || (node.path.length === 1 && node.path[0] === "Check");
   if (s.depth === "facing") return node.to_call_bb > 0;
@@ -1025,8 +1030,11 @@ async function dealFlop() {
   if (!spots.length) return { message: ui.index.spots.length ? "Pick at least one spot." : "No solved flops yet. Run scripts/build_library.py." };
   // A few attempts in case a flop has no node matching the filters.
   for (let attempt = 0; attempt < 20; attempt++) {
-    const spot = pick(spots);
-    const flop = pick(spot.flops).flop;
+    // Spots as often as they come up, and each solved flop as often as the flops closest to it,
+    // in random suits: what you'd see at the table, as near as the library gets.
+    const spot = spots.some((x) => x.share) ? pickWeighted(spots, (x) => x.share || 0) : pick(spots);
+    const shares = flopWeights(spot);
+    const flop = shuffleSuits(pickWeighted(spot.flops, (f) => shares.get(f.flop) || 0).flop);
     const sol = await loadSolution(spot.id, flop);
     // Weight nodes by how much of the range gets there, so common spots come up more.
     const nodes = sol.nodes
@@ -1039,6 +1047,14 @@ async function dealFlop() {
     return flopQuestion(spot, flop, sol, node, hand, false);
   }
   return { message: "No solved decisions match these settings yet." };
+}
+
+/** How much of all flops each solved flop of a spot stands for, worked out once per spot. */
+const flopWeightCache = new Map();
+function flopWeights(spot) {
+  const key = `${spot.id}|${spot.flops.length}`;
+  if (!flopWeightCache.has(key)) flopWeightCache.set(key, flopShares(spot.flops.map((f) => f.flop), ui.index.flops || []));
+  return flopWeightCache.get(key);
 }
 
 /** The actions on the way to a library node, as steps for the hand log. */
@@ -1530,7 +1546,7 @@ async function mistakeQuestion(m) {
     return preflopQuestion(m.pack, pack, spot, m.combo, true);
   }
   if (m.src === "flops") {
-    const spot = ui.index.spots.find((s) => s.id === m.spot && s.flops.some((f) => f.flop === m.flop));
+    const spot = ui.index.spots.find((s) => s.id === m.spot && hasFlop(s, m.flop));
     if (!spot) return null;
     const sol = await loadSolution(m.spot, m.flop);
     const node = sol.byPath.get(m.path.join(" / "));

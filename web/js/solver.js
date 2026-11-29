@@ -156,7 +156,13 @@ export function prefillSolver(root, spot) {
   const sel = root.querySelector("#sv-preset");
   if (!sel) return; // no server: the tab shows how to start it
   const lib = state.index?.spots || [];
-  const like = lib.find((s) => s.id.endsWith(`_${spot.pot_type}`)) || lib[0];
+  // The library spot of the same seats and pot, else one where the same side raised preflop.
+  const oopRaised = (s) => s.aggressor === s.oop;
+  const like =
+    lib.find((s) => s.oop === spot.oop && s.ip === spot.ip && s.pot_type === spot.pot_type) ||
+    lib.find((s) => s.pot_type === spot.pot_type && spot.aggressor && oopRaised(s) === oopRaised(spot)) ||
+    lib.find((s) => s.pot_type === spot.pot_type) ||
+    lib[0];
   const bets = like?.bets || { flop: { oop: "33%, 75%", ip: "33%, 75%", raise: "3x" }, turn: { oop: "66%", ip: "66%", raise: "" }, river: { oop: "75%", ip: "75%", raise: "" } };
   let opt = sel.querySelector('option[value="__preflop"]');
   if (!opt) {
@@ -173,6 +179,29 @@ export function prefillSolver(root, spot) {
   const board = root.querySelector("#sv-board");
   board.focus();
   board.select();
+}
+
+/**
+ * Sets up a spot on a board and solves it: a flop the library hasn't solved yet, or a turn from
+ * the Study tab, whose ranges are the ones its flop line leaves.
+ */
+export function solveSpotAt(root, spot, board) {
+  const sel = root.querySelector("#sv-preset");
+  if (!sel) return; // no server: the tab shows how to start it
+  if ([...sel.options].some((o) => o.value === spot.id)) {
+    sel.value = spot.id;
+  } else {
+    let opt = sel.querySelector('option[value="__study"]');
+    if (!opt) {
+      opt = document.createElement("option");
+      opt.value = "__study";
+      sel.prepend(opt);
+    }
+    opt.textContent = `Study: ${spot.oop} vs ${spot.ip} on ${board}`;
+    sel.value = "__study";
+  }
+  fillForm(root, spot, board);
+  startSolve(root);
 }
 
 function fillForm(root, spot, board) {

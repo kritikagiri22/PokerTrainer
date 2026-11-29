@@ -3,7 +3,7 @@ import { initDrill, openDrill, refreshDrill } from "./drill.js";
 import { initRanges } from "./ranges.js";
 import { initMultiway, prefillMultiway } from "./multiway.js";
 import { initReports } from "./reports.js";
-import { initSolver, prefillSolver, openSolverAt, refreshSolver } from "./solver.js";
+import { initSolver, prefillSolver, openSolverAt, refreshSolver, solveSpotAt } from "./solver.js";
 import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
 import { initSimplify } from "./simplifyview.js";
 import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
@@ -54,6 +54,12 @@ async function openSolver(spot) {
   prefillSolver(views.solver, spot);
 }
 
+/** Solves a spot on a board in the postflop Solver, from the Study tab. */
+async function solveInSolver(spot, board) {
+  await show("solver", { refresh: false });
+  solveSpotAt(views.solver, spot, board);
+}
+
 /** Opens a three-way pot from the preflop solver in the Multiway solver, ready for a board. */
 async function openMultiway(spot) {
   await show("multiway");
@@ -86,7 +92,7 @@ async function drill(spec) {
 }
 
 function start(name) {
-  if (name === "study") return initStudy(views.study);
+  if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
   if (name === "ranges") return initRanges(views.ranges);
   if (name === "solver") return initSolver(views.solver, { onDrill: drill });
   if (name === "multiway") return initMultiway(views.multiway);
