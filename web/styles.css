@@ -379,6 +379,28 @@ table.players tr.folded td { color: var(--muted); }
 .mark.bad { color: var(--bad); }
 .drillrange { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 .drillrange summary { margin-bottom: 8px; }
+/* The review coach: why the solver plays a decision the way it does. */
+.coach { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; text-align: left; }
+.coach > summary { margin-bottom: 8px; cursor: pointer; }
+.coach-head { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.coach-items { margin: 0; display: grid; gap: 8px; }
+.coach-item { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; }
+.coach-item dt { color: var(--muted); font-size: 12px; font-weight: 600; padding-top: 2px; }
+.coach-item dd { margin: 0; font-size: 13px; line-height: 1.55; }
+.coach-caution { padding: 6px 9px; border-radius: 6px; border-left: 3px solid var(--ok); background: var(--bg); }
+.coach-cards { white-space: nowrap; }
+.coach-cards .card.tiny { vertical-align: 1px; }
+.coach-street { margin: 0 0 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.coach-read { margin: 2px 0 4px; color: var(--muted); font-size: 12px; }
+.coach-step + .coach-step { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.coach-step h4 { margin: 0 0 6px; font-size: 13px; }
+.coach-more { margin-top: 8px; }
+.coach-more > summary { cursor: pointer; font-size: 12px; color: var(--accent); margin-bottom: 8px; }
+.coach-take { margin: 0 0 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: var(--bg); }
+.coach-take h4 { margin: 0 0 4px; font-size: 13px; }
+.coach-take p { margin: 0 0 6px; font-size: 13px; line-height: 1.5; }
+.coach-take p:last-child { margin-bottom: 0; }
+@media (max-width: 600px) { .coach-item { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .rangewrap { display: grid; grid-template-columns: minmax(220px, 380px) minmax(200px, 1fr); gap: 14px; align-items: start; }
 .rangewrap > * { min-width: 0; }
 .rangewrap #dr-cell { overflow-x: auto; }
@@ -602,6 +624,10 @@ table.hd-hands td:nth-child(5), table.hd-hands td:nth-child(6), table.hd-hands t
 .hd-dec table.combos td { border-top-color: var(--line); }
 .hd-dec table.combos tr.chosen td { background: var(--panel); }
 .hd-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 6px; }
+.hd-dec details.coach { margin-top: 8px; padding-top: 8px; }
+.hd-dec details.coach > summary { font-size: 12px; color: var(--accent); margin-bottom: 6px; }
+.hd-dec .coach-caution { background: var(--panel); }
+.hd-acts li .coach-read { margin-left: 0; }
 .hd-end { margin: 10px 0 6px; font-size: 13px; }
 .hd-raw { margin-top: 10px; }
 .hd-raw summary { font-size: 12px; color: var(--muted); }

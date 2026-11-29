@@ -9,6 +9,7 @@
 import * as pf from "./pfpack.js";
 import { handClass } from "./cards.js";
 import { grade, GRADES } from "./progress.js";
+import { actionRange, cardChange, postflopFacts } from "./coach.js";
 
 export const STREETS = ["preflop", "flop", "turn", "river"];
 const CARD_RANKS = "23456789TJQKA";
@@ -412,30 +413,44 @@ function snapshot(node) {
 /**
  * Plays the hand's actions after the flop through the solve and grades the hero's decisions.
  * `getNode(history)` answers like pt-server's /api/node. `setup` is postflopSpot's answer.
+ * With `opts.coach(history)`, which answers like pt-server's /api/coach, each graded decision
+ * also keeps the review coach's facts for it (coach.js postflopFacts).
  *
- * Returns {decisions, reason}: decisions [{i, street, history, labels (the line before it), type,
- * actions, chosen, best, freq, ev, loss, lp, pot, toCall, grade, g, ok, graded, node (snapshot)}],
- * reason says where the hand left the solve, if it did.
+ * Returns {decisions, reason, reads, changes}: decisions [{i, street, history, labels (the line
+ * before it), type, actions, chosen, best, freq, ev, loss, lp, pot, toCall, grade, g, ok, graded,
+ * node (snapshot), coach}], reason says where the hand left the solve, if it did. reads
+ * [{i, street, side, action, freq, comp}] say what the other player's actions show about their
+ * hand (coach.js actionRange), and changes {street: cardChange} how each turn and river card
+ * moved the equity of the hero's range.
  */
-export async function walkPostflop(hand, setup, getNode) {
+export async function walkPostflop(hand, setup, getNode, opts = {}) {
   const sides = { [setup.players.oop]: "oop", [setup.players.ip]: "ip" };
   const pos = positions(hand);
   const nameOf = (side) => pos.byName[setup.players[side]]?.pos || side.toUpperCase();
+  const names = { oop: nameOf("oop"), ip: nameOf("ip") };
+  const heroSide = sides[hand.hero];
+  const raiser = hand.actions.filter((a) => a.street === 0 && (a.kind === "raise" || a.kind === "bet")).at(-1);
+  const aggressor = (raiser && sides[raiser.name]) || null;
   const acts = hand.actions.map((a, i) => ({ ...a, i })).filter((a) => a.street >= 1);
   const history = [];
   const labels = [];
   const decisions = [];
+  const reads = [];
+  const changes = {};
+  const done = (reason) => ({ decisions, reason, reads, changes });
   let k = 0;
   let aggressive = 0;
   let street = 1;
   for (let guard = 0; guard < 200; guard++) {
-    if (k >= acts.length) return { decisions, reason: null };
+    if (k >= acts.length) return done(null);
     const node = await getNode(history);
-    if (node.type === "terminal") return { decisions, reason: k < acts.length ? "The solve's hand ended before the real one." : null };
+    if (node.type === "terminal") return done(k < acts.length ? "The solve's hand ended before the real one." : null);
     if (node.type === "chance") {
       const n = node.board.length / 2;
       const card = hand.board[n];
-      if (!card) return { decisions, reason: null };
+      if (!card) return done(null);
+      const change = cardChange(node, cardId(card), heroSide);
+      if (change) changes[n - 1] = change;
       history.push(cardId(card));
       labels.push(`${n === 3 ? "Turn" : "River"} ${card}`);
       street = n - 1;
@@ -446,10 +461,14 @@ export async function walkPostflop(hand, setup, getNode) {
     const side = sides[a.name];
     const nodeStreet = node.board.length / 2 - 2;
     if (!side || node.player !== side || a.street !== nodeStreet) {
-      return { decisions, reason: `The order of play doesn't match the solve on the ${STREETS[street]}.` };
+      return done(`The order of play doesn't match the solve on the ${STREETS[street]}.`);
     }
     const idx = mapPostflop(node, a);
-    if (idx < 0) return { decisions, reason: `${nameOf(side)} ${actionWords(a)} on the ${STREETS[a.street]}, which isn't in the solved tree.` };
+    if (idx < 0) return done(`${nameOf(side)} ${actionWords(a)} on the ${STREETS[a.street]}, which isn't in the solved tree.`);
+    if (a.name !== hand.hero && node.hands?.length) {
+      const read = actionRange(node, idx, node.board);
+      if (read.freq != null) reads.push({ i: a.i, street: a.street, side, action: node.actions[idx], freq: read.freq, comp: read.comp });
+    }
     if (a.name === hand.hero) {
       const k2 = node.actions.length;
       const at = node.combos.indexOf(hand.cards);
@@ -468,10 +487,21 @@ export async function walkPostflop(hand, setup, getNode) {
         for (let j = 1; j < ev.length; j++) if (ev[j] > ev[best]) best = j;
         const loss = Math.max(0, ev[best] - ev[idx]);
         const g = grade(loss, node.pot_bb, freq[idx]);
-        decisions.push({
+        const d = {
           ...base, graded: true, freq, ev, best, loss: r3(loss), lp: node.pot_bb > 0 ? r2((loss / node.pot_bb) * 100) : 0,
           grade: g.label, g: GRADES.indexOf(g.label), ok: g.cls === "good" ? 1 : 0, node: snapshot(node),
-        });
+        };
+        if (opts.coach) {
+          // The coach is extra: a hand is still graded when it can't be asked.
+          try {
+            const cn = await opts.coach(history.slice());
+            d.coach = postflopFacts({
+              node: cn, combo: hand.cards, names, chosen: idx, other: cn.other, answers: cn.answers,
+              change: changes[a.street] || null, aggressor, facing: type === "bet" || type === "raise" ? type : null,
+            });
+          } catch {}
+        }
+        decisions.push(d);
       }
     }
     const t = node.actions[idx].type;
@@ -480,7 +510,7 @@ export async function walkPostflop(hand, setup, getNode) {
     labels.push(`${nameOf(side)} ${solverActionText(node.actions[idx])}`);
     k++;
   }
-  return { decisions, reason: "The hand is too long to follow." };
+  return done("The hand is too long to follow.");
 }
 
 // ---- Summaries -------------------------------------------------------------------------------
