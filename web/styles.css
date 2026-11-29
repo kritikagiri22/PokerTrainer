@@ -664,3 +664,55 @@ table.pg-rvtable td:last-child { white-space: nowrap; }
 /* Rake measured from your hands (Hands tab) */
 table.hd-raketable td:not(:first-child), table.hd-raketable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 table.hd-raketable td:first-child { white-space: normal; }
+
+/* Bankroll */
+.bankrollview, #br-body { display: grid; gap: 16px; min-width: 0; }
+.bankrollview { max-width: 1400px; }
+.br-start { max-width: 720px; }
+.br-new { margin-left: auto; }
+.br-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.br-chart .pg-dot.br-loss { fill: var(--bad); }
+.br-chart .pg-dot.br-move { fill: var(--muted); }
+b.up, td.up { color: var(--good); }
+b.down, td.down { color: var(--bad); }
+table.br-sessions tbody tr[data-id] { cursor: pointer; }
+table.br-sessions tbody tr[data-id]:hover td { background: var(--bg); }
+table.br-sessions tr.chosen td { background: var(--bg); box-shadow: inset 0 -1px 0 var(--accent); }
+table.br-sessions td small, table.br-stakes td small, table.br-mv td small { display: block; color: var(--muted); font-size: 11px; }
+table.br-sessions td:nth-child(n+3), table.br-sessions th:nth-child(n+3),
+table.br-stakes td:not(:first-child), table.br-stakes th:not(:first-child),
+table.br-mv td:not(:first-child), table.br-mv th:not(:first-child),
+table.br-tagtable td:not(:first-child), table.br-tagtable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+tr.br-detailrow > td { background: var(--bg); white-space: normal; }
+.br-detail { display: grid; gap: 8px; padding: 4px 2px; }
+.br-detail p { margin: 0; }
+.br-detail h4 { margin: 4px 0 0; font-size: 13px; }
+.br-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.br-facts > div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+.br-facts span, .br-facts small { color: var(--muted); font-size: 12px; }
+.br-facts b { font-size: 18px; font-weight: 600; }
+.br-leaks, .br-hands, .br-leakcost, .br-levels, .br-moves { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.br-leaks li, .br-hands li, .br-levels li, .br-moves li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.br-leaks li:first-child, .br-hands li:first-child, .br-levels li:first-child, .br-moves li:first-child { border-top: 0; }
+.br-leaks li span:last-child, .br-hands li span { color: var(--muted); font-size: 12px; text-align: right; }
+.br-leakcost li { padding: 6px 0; border-top: 1px solid var(--line); }
+.br-leakcost li:first-child { border-top: 0; }
+.br-leakcost li > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
+.br-leakcost small { color: var(--muted); }
+.br-notes { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.br-notes label { margin: 0; }
+.br-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+label.br-tag { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel); color: var(--text); font-weight: 400; font-size: 12px; cursor: pointer; }
+label.br-tag input { width: auto; margin: 0; }
+.br-notetext { white-space: pre-wrap; }
+.br-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; }
+.br-form .br-wide { grid-column: 1 / -1; margin: 0; }
+.br-form.br-compact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom: 8px; }
+.br-moves button.x { margin-left: 4px; }
+button.link.danger { color: var(--bad); }
+.bankrollview input[type="file"][hidden] { display: none; }
+@media (max-width: 600px) {
+  table.br-sessions th:nth-child(n+5), table.br-sessions td:nth-child(n+5) { display: none; }
+  table.br-sessions tr.br-detailrow > td { display: table-cell; }
+}

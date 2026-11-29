@@ -8,11 +8,13 @@ import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
 import { initSimplify } from "./simplifyview.js";
 import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
 import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
+import { initBankroll, refreshBankroll } from "./bankrollview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
   progress: document.getElementById("view-progress"),
   hands: document.getElementById("view-hands"),
+  bankroll: document.getElementById("view-bankroll"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
@@ -40,6 +42,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "drill") return started[name].then(() => refreshDrill());
   if (refresh && name === "progress") return started[name].then(() => refreshProgress());
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
+  if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
   return started[name];
 }
 
@@ -94,6 +97,7 @@ function start(name) {
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
+  if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand });
   if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
   return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
 }
