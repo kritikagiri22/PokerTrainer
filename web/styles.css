@@ -623,3 +623,14 @@ label.hd-pick input { position: absolute; inset: 0; width: 1px; height: 1px; opa
 .hd-notice { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); font-size: 13px; }
 .hd-msg:empty { display: none; }
 .pg-hands .pg-kpis { margin: 4px 0 8px; }
+
+/* Reviews (spaced repetition of the Drill's mistakes) */
+label.dr-mix { margin: -4px 0 12px; }
+label.dr-mix[hidden] { display: none; }
+#dr-result p.schedule { margin: 6px 0 10px; font-size: 13px; color: var(--muted); }
+#dr-result p.schedule.learned { color: var(--good); font-weight: 600; }
+.pg-reviews { margin-top: 16px; }
+.pg-reviews .pg-kpis { margin: 4px 0 12px; }
+table.pg-rvtable td:not(:first-child), table.pg-rvtable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+table.pg-rvtable { max-width: 760px; }
+table.pg-rvtable td:last-child { white-space: nowrap; }

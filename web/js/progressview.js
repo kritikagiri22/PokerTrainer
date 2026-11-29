@@ -3,6 +3,7 @@
 // streets, seats and recent sessions. Click a situation to see only it; Drill sends you there.
 
 import * as P from "./progress.js";
+import * as R from "./review.js";
 import { profileById } from "./profiles.js";
 
 const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"]];
@@ -104,6 +105,7 @@ function render() {
   const entries = current();
   body.innerHTML = `
     <div class="pg-kpis" id="pg-kpis"></div>
+    ${reviewsHtml(win)}
     ${totals.n ? `
     <div class="pg-charts">
       <figure class="panel pg-chart" data-chart="acc"><figcaption><h3>Correct answers</h3><button class="link" data-table="acc"></button></figcaption>
@@ -123,6 +125,10 @@ function render() {
       ${state.range !== "all" ? `<button class="link" id="pg-all">Show all time</button>` : ""}</p></div>`}
     ${extras}`;
   body.querySelector("#pg-all")?.addEventListener("click", () => setRange("all"));
+  body.querySelector("#pg-reviews")?.addEventListener("click", (e) => {
+    const src = e.target.closest("[data-review]")?.dataset.review;
+    if (src) state.onDrill?.({ review: src });
+  });
   wireExtras();
   renderKpis(totals, win);
   if (!totals.n) return;
@@ -208,6 +214,43 @@ function renderKpis(totals, win) {
     tile("EV lost per decision", r.lossEach == null ? "–" : bbs(r.lossEach), prev && delta(r.lossEach, prev.lossEach, { unit: "bb", better: "down", digits: 2 })),
     tile("Of the pot lost per decision", r.lpEach == null ? "–" : `${r.lpEach.toFixed(1)}%`, prev && delta(r.lpEach, prev.lpEach, { unit: " pts", better: "down", digits: 1 })),
   ].join("");
+}
+
+// ---- Reviews ---------------------------------------------------------------------------------
+
+/** The mistakes saved for review: what's due, what's coming and what's learned, per source. */
+function reviewsHtml(win) {
+  const { mistakes, learned } = R.loadReviews();
+  const now = Date.now();
+  const sum = R.summary(mistakes, learned, now);
+  if (!sum.all.scheduled && !sum.all.learned) return "";
+  const reviews = state.data.log.filter((e) => e.rv && e.t >= win.from && e.t <= win.to);
+  const right = reviews.filter((e) => e.ok).length;
+  const next = R.upcoming(mistakes, now)[0];
+  const tile = (label, value, note) => `<div class="pg-tile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ""}</div>`;
+  const rows = P.SOURCES.filter(([id]) => sum[id]).map(([id, name]) => {
+    const r = sum[id];
+    return `<tr><td>${esc(name)}</td><td>${r.due}</td><td>${r.week}</td><td>${r.scheduled}</td><td>${r.learned}</td>
+      <td>${r.due && state.onDrill ? `<button class="secondary" data-review="${id}">Review ${r.due}</button>` : ""}</td></tr>`;
+  }).join("");
+  const range = RANGES.find(([id]) => id === state.range)[1];
+  return `<section class="panel pg-reviews" id="pg-reviews">
+    <h3>Mistakes to review</h3>
+    <div class="pg-kpis">
+      ${tile("Due now", sum.all.due.toLocaleString(), sum.all.due ? "" : next ? `next one ${R.whenText(R.dueAt(next), now)}` : "")}
+      ${tile("Due in the next 7 days", sum.all.week.toLocaleString(), "including the ones due now")}
+      ${tile("Learned", sum.all.learned.toLocaleString(), `${sum.all.scheduled.toLocaleString()} still in the queue`)}
+      ${tile("Reviews answered right", reviews.length ? pct(right / reviews.length) : "–",
+        reviews.length ? `${right} of ${reviews.length}${state.range === "all" ? "" : `, last ${range}`}` : `no reviews${state.range === "all" ? "" : ` in the last ${range}`}`)}
+    </div>
+    <div class="scroll"><table class="combos pg-rvtable">
+      <thead><tr><th>Source</th><th>Due now</th><th>Next 7 days</th><th>In the queue</th><th>Learned</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="hint">A decision you get wrong in the Drill comes back ${R.RELEARN_MINUTES} minutes later, then after
+      ${R.DAYS.slice(0, -1).join(", ")} and ${R.DAYS.at(-1)} days while you keep answering it right, and then it's learned.
+      A wrong answer starts it over.</p>
+  </section>`;
 }
 
 // ---- Charts ----------------------------------------------------------------------------------

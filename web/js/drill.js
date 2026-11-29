@@ -14,7 +14,8 @@
 //               saved with the hand's analysis. With your hand or another one in the same spot.
 //
 // Stats, recent decisions, a log for the leak report and the mistakes to review are kept in
-// localStorage.
+// localStorage. Mistakes come back on a spaced-repetition schedule (review.js): Review mistakes
+// deals the ones that are due, and New hands mixes one in every few hands.
 
 import { cardsHtml, handClass, expandClass, splitCards } from "./cards.js";
 import { renderGrid } from "./grid.js";
@@ -25,6 +26,7 @@ import { showdown } from "./handeval.js";
 import * as types from "./profiles.js";
 import { PF_CATS, GRADES, grade, hasSituation, leakKey as situationKey, archive } from "./progress.js";
 import { loadRows as loadHandRows, drillPool } from "./handdata.js";
+import * as R from "./review.js";
 
 const STORE = "pokertrainer.drill.v1";
 const SETTINGS = "pokertrainer.drill.settings.v1";
@@ -32,6 +34,7 @@ const PTYPE_PREFS = "pokertrainer.ptype.v1"; // shared with the Postflop solver 
 const LOG_MAX = 10000; // older decisions are folded into daily totals for the Progress tab
 const RECENT_MAX = 30;
 const MISTAKES_PER_SOURCE = 200;
+const MIX_EVERY = 4; // with "Mix in due reviews", at most one review every this many hands
 
 const SOURCES = [["preflop", "Preflop"], ["flops", "Flops"], ["live", "Your solve"], ["hands", "Your hands"]];
 const STREETS = ["flop", "turn", "river"];
@@ -42,6 +45,7 @@ const ALL_CARDS = [...CARD_RANKS].flatMap((r) => [...CARD_SUITS].map((s) => r + 
 const settings = {
   source: "preflop",
   mode: "new", // or "review"
+  mix: true, // mix due reviews into new hands
   preflop: { pack: null, cats: PF_CATS.map(([id]) => id), seat: "any", hands: "close", line: null },
   flops: { spots: null, seat: "both", depth: "first" },
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
@@ -64,6 +68,9 @@ const ui = {
   rangeOpen: true,
   rangeView: { mode: "strategy", focus: null, pinned: true },
   watching: false, // polling a solve started from here
+  early: false, // Review mistakes deals mistakes that aren't due yet (asked for when none are)
+  sinceReview: 0, // new hands dealt since a review was mixed in
+  lastReview: null, // the last mistake dealt, so it isn't dealt twice in a row
 };
 let data = loadStore();
 let session = newSession();
@@ -122,7 +129,7 @@ async function api(path, body) {
 // ---- Stored stats ------------------------------------------------------------------------
 
 function emptyStore() {
-  return { totals: {}, log: [], daily: {}, recent: [], mistakes: [] };
+  return { totals: {}, log: [], daily: {}, recent: [], mistakes: [], learned: {} };
 }
 
 function loadStore() {
@@ -163,6 +170,7 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem(SETTINGS) || "null");
     if (!s) return;
     if (SOURCES.some(([id]) => id === s.source)) settings.source = s.source;
+    if (typeof s.mix === "boolean") settings.mix = s.mix;
     Object.assign(settings.preflop, s.preflop || {}, { line: null });
     Object.assign(settings.flops, s.flops || {});
     const { solution, ...live } = s.live || {};
@@ -178,7 +186,7 @@ function saveSettings() {
     const { line, ...preflop } = settings.preflop;
     const { only, ...live } = settings.live;
     const { only: one, ...hands } = settings.hands;
-    localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, preflop, flops: settings.flops, live, hands }));
+    localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, mix: settings.mix, preflop, flops: settings.flops, live, hands }));
   } catch {}
 }
 
@@ -201,15 +209,24 @@ function record(q, choice, lossBb, g) {
   data.recent = data.recent.slice(0, RECENT_MAX);
   data.log.push({
     t: Date.now(), src: q.src, ...q.leak, loss: entry.loss, lp: entry.lossPct, ok: g.cls === "good" ? 1 : 0, g: GRADES.indexOf(g.label),
-    ...(q.spotName ? { spot: q.spotName } : {}), ...(q.hero ? { pos: q.hero } : {}),
+    ...(q.spotName ? { spot: q.spotName } : {}), ...(q.hero ? { pos: q.hero } : {}), ...(q.review ? { rv: 1 } : {}),
   });
   data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
   if (q.key) {
-    if (q.review) {
-      if (g.cls === "good") forget(q.key.id);
-    } else if (g.cls !== "good") {
+    const now = Date.now();
+    const saved = data.mistakes.find((m) => m.id === q.key.id);
+    if (q.review && saved) {
+      const step = R.answer(saved, g.cls === "good", now);
+      if (step === "learned") {
+        forget(saved.id);
+        data.learned = { ...data.learned, [q.src]: (data.learned?.[q.src] || 0) + 1 };
+      }
+      q.schedule = { step, due: saved.due, box: saved.box };
+    } else if (!q.review && g.cls !== "good") {
       forget(q.key.id);
-      data.mistakes.unshift(q.key);
+      const m = R.fresh(q.key, now);
+      data.mistakes.unshift(m);
+      q.schedule = { step: "saved", due: m.due, box: 0 };
       const mine = data.mistakes.filter((m) => m.src === q.src);
       if (mine.length > MISTAKES_PER_SOURCE) {
         const drop = new Set(mine.slice(MISTAKES_PER_SOURCE).map((m) => m.id));
@@ -248,6 +265,8 @@ export async function initDrill(root, hooks = {}) {
           <button data-mode="new">New hands</button>
           <button data-mode="review">Review mistakes <span id="dr-mcount"></span></button>
         </div>
+        <label class="check dr-mix" id="dr-mixwrap" title="Mistakes come back when they're due: 10 minutes after you make them, then after 1, 3, 7, 16 and 35 days">
+          <input type="checkbox" id="dr-mix"> Mix in due reviews</label>
         <div id="dr-settings"></div>
         <div id="dr-stats"></div>
       </aside>
@@ -270,6 +289,11 @@ export async function initDrill(root, hooks = {}) {
     if (!mode) return;
     settings.mode = mode;
     refresh();
+  };
+  root.querySelector("#dr-mix").onchange = (e) => {
+    settings.mix = e.target.checked;
+    ui.sinceReview = 0;
+    saveSettings();
   };
   root.querySelector("#dr-sidetabs").onclick = (e) => {
     const side = e.target.closest("button")?.dataset.side;
@@ -314,6 +338,7 @@ export async function refreshDrill() {
  *   {leak: id}                       one situation of the leak report, e.g. "pre|vsopen|5"
  *   {hands: {leak, only}}            your imported hands: one situation, or `only` one decision
  *                                    (an id from handdata.js drillPool)
+ *   {review: source}                 Review mistakes of a source ("preflop", "flops", "live", "hands")
  */
 export function openDrill(spec) {
   if (!ui.ready) {
@@ -341,6 +366,9 @@ function applySpec(spec) {
     settings.hands.leak = spec.hands.leak || null;
     settings.hands.only = spec.hands.only || null;
     if (spec.hands.leak) settings.hands.streets = "both";
+  } else if (spec.review && SOURCES.some(([id]) => id === spec.review)) {
+    settings.source = spec.review;
+    settings.mode = "review";
   }
   saveSettings();
 }
@@ -348,6 +376,7 @@ function applySpec(spec) {
 async function refresh() {
   ++ui.dealing;
   current = null;
+  ui.early = false;
   waiting(true);
   if (settings.source === "preflop") ui.pfServer = await api("preflop/status").catch(() => null);
   renderTabs();
@@ -361,6 +390,8 @@ function renderTabs() {
   const root = ui.root;
   root.querySelectorAll("#dr-source button").forEach((b) => b.classList.toggle("active", b.dataset.src === settings.source));
   root.querySelectorAll("#dr-mode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === settings.mode));
+  root.querySelector("#dr-mixwrap").hidden = settings.mode !== "new";
+  root.querySelector("#dr-mix").checked = settings.mix;
   root.querySelectorAll("#dr-sidetabs button").forEach((b) => b.classList.toggle("active", b.dataset.side === ui.side));
 }
 
@@ -743,7 +774,7 @@ async function deal() {
   dealingHint(ticket);
   let q;
   try {
-    q = settings.mode === "review" ? await dealReview() : await dealNew();
+    q = settings.mode === "review" ? await dealReview() : (await dealMixedReview()) || (await dealNew());
   } catch (e) {
     q = { message: `Couldn't deal a hand: ${e.message === "no-server" ? "the solver server isn't running." : e.message}` };
   }
@@ -753,7 +784,12 @@ async function deal() {
   renderMistakeCount();
   if (!q || q.message) {
     current = null;
-    table.innerHTML = `<p class="hint">${q?.message || "Nothing to deal."}</p>`;
+    table.innerHTML = `<p class="hint">${q?.message || "Nothing to deal."}</p>${q?.early
+      ? `<div class="next"><button id="dr-early" class="secondary">Review the next ones now</button></div>` : ""}`;
+    table.querySelector("#dr-early")?.addEventListener("click", () => {
+      ui.early = true;
+      deal();
+    });
     return;
   }
   show(q);
@@ -1393,8 +1429,38 @@ function reviewable() {
 
 function renderMistakeCount() {
   const el = ui.root.querySelector("#dr-mcount");
-  const n = reviewable().length;
-  if (el) el.textContent = n ? `(${n})` : "";
+  if (!el) return;
+  const list = reviewable();
+  const n = R.due(list, Date.now()).length;
+  el.textContent = n ? `(${n})` : "";
+  el.parentElement.title = list.length ? `${n} due now, ${list.length} saved` : "";
+}
+
+/** Due mistakes in the order to deal them: the most overdue first, the last one dealt last. */
+function dueOrder(list) {
+  const due = R.due(list, Date.now());
+  const i = due.findIndex((m) => m.id === ui.lastReview);
+  if (i >= 0 && due.length > 1) due.push(...due.splice(i, 1));
+  return due;
+}
+
+/** Deals the first mistake in `list` that can still be dealt, dropping the ones that can't. */
+async function dealMistake(list) {
+  for (const m of list) {
+    // A library flop that's gone can't be loaded; any other error is passed on, so a server
+    // that's down doesn't cost you your saved mistakes.
+    const q = await mistakeQuestion(m).catch((e) => {
+      if (m.src !== "flops") throw e;
+      return null;
+    });
+    if (q) {
+      ui.lastReview = m.id;
+      return q;
+    }
+    forget(m.id);
+    saveStore();
+  }
+  return null;
 }
 
 async function dealReview() {
@@ -1405,19 +1471,48 @@ async function dealReview() {
   for (;;) {
     const list = reviewable();
     if (!list.length) {
-      return { message: "No mistakes to review here. Hands you get wrong in New hands are saved here until you answer them correctly." };
+      return {
+        message: `No mistakes to review here. Hands you get wrong in New hands come back here ${R.RELEARN_MINUTES} minutes later,
+          then after ${R.DAYS.slice(0, -1).join(", ")} and ${R.DAYS.at(-1)} days while you keep answering them right.`,
+      };
     }
-    const m = pick(list);
-    // A library flop that's gone can't be loaded; any other error is passed on, so a server
-    // that's down doesn't cost you your saved mistakes.
-    const q = await mistakeQuestion(m).catch((e) => {
-      if (m.src !== "flops") throw e;
-      return null;
-    });
+    const now = Date.now();
+    let pool = dueOrder(list);
+    if (!pool.length) {
+      if (!ui.early) {
+        const next = R.upcoming(list, now)[0];
+        return {
+          message: `Nothing is due here right now. ${list.length === 1 ? "One mistake is" : `${list.length} mistakes are`} saved;
+            the next one is due ${R.whenText(R.dueAt(next), now)}. Reviewing early doesn't move a mistake on, unless at
+            least half its wait has passed.`,
+          early: true,
+        };
+      }
+      pool = R.upcoming(list, now).filter((m) => m.id !== ui.lastReview || list.length === 1);
+    }
+    const q = await dealMistake(pool);
     if (q) return q;
-    forget(m.id);
-    saveStore();
   }
+}
+
+/** Whether New hands is drilling one spot or situation picked in another tab. */
+function drillingOneSpot() {
+  if (settings.source === "preflop") return !!settings.preflop.line;
+  if (settings.source === "live") return !!settings.live.only;
+  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak);
+  return false;
+}
+
+/** In New hands, every few hands: a due mistake from this source, if there is one. */
+async function dealMixedReview() {
+  if (!settings.mix || drillingOneSpot()) return null;
+  if (++ui.sinceReview < MIX_EVERY) return null;
+  const due = dueOrder(reviewable());
+  if (!due.length) return null;
+  if (settings.source === "live" && (await liveContext()).message) return null;
+  const q = await dealMistake(due).catch(() => null);
+  if (q) ui.sinceReview = 0;
+  return q;
 }
 
 async function mistakeQuestion(m) {
@@ -1593,6 +1688,7 @@ function renderResult(q) {
 
   ui.root.querySelector("#dr-result").innerHTML = `
     <div class="verdict ${g.cls}"><b>${g.label}</b> · EV lost ${lossBb.toFixed(2)}bb (${lossPct.toFixed(1)}% of pot). ${why}</div>
+    ${scheduleNote(q)}
     <table class="combos result">
       <thead><tr><th>Action</th><th>${gto ? "Exploit" : "Solver frequency"}</th>${gto ? "<th>GTO</th>" : ""}<th>EV</th><th>Loss</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -1619,6 +1715,22 @@ function renderResult(q) {
     if (det.open) renderRange(q);
   };
   if (ui.rangeOpen) renderRange(q);
+}
+
+/** When a saved or reviewed mistake comes back. */
+function scheduleNote(q) {
+  const st = q.schedule;
+  if (!st) return "";
+  const when = R.whenText(st.due, Date.now());
+  const left = R.DAYS.length + 1 - st.box;
+  const text = {
+    saved: `Saved to Review mistakes: it comes back ${when}.`,
+    up: `Next review ${when}. Answer it right ${left === 1 ? "once more" : `${left} more times`}, spaced out, and it's learned.`,
+    early: `Right, but early: it's still due ${when}. A review moves a mistake on once at least half its wait has passed.`,
+    down: `It starts over: back ${when}.`,
+    learned: "Learned: you've answered it right after every wait, so it won't come back.",
+  }[st.step];
+  return text ? `<p class="schedule ${st.step}">${text}</p>` : "";
 }
 
 /** Against locks or a player type: how the best play differs from GTO with this hand. */

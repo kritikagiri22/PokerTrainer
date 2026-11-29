@@ -133,7 +133,12 @@ Postflop solver. Keys 1 to 9 pick an action and Space goes on.
   facing a bet, river checked to you, and so on), the costliest first; click one to drill only
   that. **Summary** shows the session's grades, its most expensive decisions and the same
   breakdown.
-- **Review mistakes** deals the decisions you got wrong again, until you get them right.
+- **Review mistakes** brings back the decisions you got wrong on a spaced-repetition schedule:
+  10 minutes after the mistake, then 1, 3, 7, 16 and 35 days after each right answer, and then
+  it's learned and leaves the queue. A wrong answer starts it over, and a right answer in the
+  first half of the wait doesn't move it on, so reviewing early can't rush it. The tab counts
+  what's due; when nothing is, you can review the next ones early. With **Mix in due reviews**
+  (on by default), New hands deals a due mistake every few hands too.
 - **From the solver tabs.** **Drill this spot** in the Preflop solver and **Drill this
   decision** in the Postflop solver drill that exact decision; **Play whole hands in the
   Drill** starts hands on the Postflop solver's spot.
@@ -162,6 +167,9 @@ follows that choice.
   blunders, and how you do on each street and in each seat (in or out of position after the
   flop).
 - **Recent sessions**: runs of decisions with less than 30 minutes between them.
+- **Mistakes to review**: how many saved mistakes are due now and in the next 7 days, how many
+  you've learned, how often you answered reviews right in the window, and per drill a
+  **Review** button that opens Review mistakes.
 
 The Drill keeps your last 10,000 decisions in full. Older ones are folded into daily totals, so
 the tiles and charts keep counting them, while the situation breakdowns cover the last 10,000.
