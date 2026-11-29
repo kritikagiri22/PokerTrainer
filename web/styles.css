@@ -634,3 +634,7 @@ label.dr-mix[hidden] { display: none; }
 table.pg-rvtable td:not(:first-child), table.pg-rvtable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 table.pg-rvtable { max-width: 760px; }
 table.pg-rvtable td:last-child { white-space: nowrap; }
+
+/* Rake measured from your hands (Hands tab) */
+table.hd-raketable td:not(:first-child), table.hd-raketable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+table.hd-raketable td:first-child { white-space: normal; }

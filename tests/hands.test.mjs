@@ -94,12 +94,15 @@ test("seats: short tables leave the early seats empty, full-ring early seats are
   assert.match(H.gradePreflop(parseHands(read("hands/ggpoker.txt")).hands[1], RAKE100).reason, /straddle/);
 });
 
-test("the chart is picked by stack depth, with rake when the hand was raked", () => {
+test("the chart is picked by stack depth, with rake when the game is raked", () => {
   const h = parseHands(read("hands/pokerstars.txt")).hands[0];
   assert.equal(H.chooseChart(h, CHARTS).id, "100bb-rake");
   const deep = { ...h, players: h.players.map((p) => ({ ...p, stack: 180 })) };
   assert.equal(H.chooseChart(deep, CHARTS).id, "200bb-rake");
   assert.equal(H.chooseChart({ ...h, rake: 0, pot: 10 }, CHARTS).id, "100bb");
+  // An unraked hand at a raked stake (no flop, no drop) still gets the raked chart.
+  assert.equal(H.chooseChart({ ...h, rake: 0, pot: 10 }, CHARTS, { raked: true }).id, "100bb-rake");
+  assert.equal(H.chooseChart(h, CHARTS, { raked: false }).id, "100bb");
 });
 
 test("preflop decisions are graded by the EV they lose in the chart", () => {

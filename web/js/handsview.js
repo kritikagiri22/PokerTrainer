@@ -8,6 +8,7 @@ import * as D from "./handdata.js";
 import * as P from "./progress.js";
 import * as pf from "./pfpack.js";
 import { stakesText, moneyText } from "./hhparse.js";
+import { rakeText, measureRake } from "./rake.js";
 import { cardsHtml, handClass } from "./cards.js";
 
 const PREFS = "pokertrainer.handsview.v1";
@@ -97,7 +98,7 @@ export async function openHand(key) {
 
 /** The spot to solve after the flop, or {reason}: worked out once per hand. */
 function setupOf(row) {
-  row.setup ??= H.postflopSpot(row.hand, row.pre, row.chart?.pack || { config: {} });
+  row.setup ??= H.postflopSpot(row.hand, row.pre, row.chart?.pack || { config: {} }, { rake: D.handRake(row) });
   return row.setup;
 }
 
@@ -164,6 +165,7 @@ function render() {
       <div class="hd-side">
         <section class="panel" id="hd-detail">${detailHtml()}</section>
         <section class="panel" id="hd-analyze">${analyzeHtml(rows)}</section>
+        ${rakeHtml(rows)}
         ${importPanel(false)}
         ${ungradedHtml(rows)}
       </div>
@@ -449,13 +451,14 @@ function analysisBox(row) {
   const queued = state.queue.includes(row.hand.key);
   if (row.post && !running) {
     return `<p class="meta">Analyzed after the flop ${dateText(row.post.t)}: ${esc(row.post.spot.name)}, pot ${bb(row.post.spot.pot_bb)},
-      ${bb(row.post.spot.stack_bb)} behind, solved to ${row.post.exploitability?.toFixed(2) ?? "?"}% of the pot.
+      ${bb(row.post.spot.stack_bb)} behind, ${rakeText(row.post.spot.rake)}, solved to ${row.post.exploitability?.toFixed(2) ?? "?"}% of the pot.
       <button class="link" data-analyze="${esc(row.hand.key)}">Solve again</button></p>`;
   }
   return `<div class="hd-analyzebox">
     ${running ? progressHtml() : queued ? `<p class="meta">Waiting to be solved…</p>` : `
       <button class="primary" data-analyze="${esc(row.hand.key)}" ${state.server ? "" : "disabled"}>Analyze the flop, turn and river</button>`}
-    <p class="hint">${state.server ? `Solves this flop on your local pt-server with both ranges from the chart, the hand's pot, stacks and bet sizes, then grades
+    <p class="hint">${state.server ? `Solves this flop on your local pt-server with both ranges from the chart, the hand's pot, stacks and bet sizes,
+      and ${D.handRake(row) ? `the rake at these stakes (${rakeText(setup.spot.rake)})` : `the chart's rake (${rakeText(setup.spot.rake)})`}, then grades
       your decisions in it. It takes a minute or a few, and replaces the solve that's open in the Postflop solver.`
       : "Start the local solver server (pt-server) to analyze play after the flop."}</p>
   </div>`;
@@ -675,6 +678,28 @@ function ungradedHtml(rows) {
   return `<section class="panel"><h3>Not graded <small>${plural(n, "hand")}</small></h3>
     <table class="combos pg-numbers"><tbody>${[...groups].sort((a, b) => b[1] - a[1]).map(([g, k]) => `<tr><td>${esc(g)}</td><td>${k}</td></tr>`).join("")}</tbody></table>
     <p class="hint">These hands don't fit a 6-max chart, so nothing in them is graded. Show them with “Not graded” in the list.</p></section>`;
+}
+
+/** What each stake takes, measured from the hands in this window, and what you paid. */
+function rakeHtml(rows) {
+  const stakes = measureRake(rows.map((r) => r.hand)).filter((s) => s.n);
+  if (!stakes.length) return "";
+  const paid = stakes.reduce((t, s) => t + s.paid_bb, 0);
+  const n = stakes.reduce((t, s) => t + s.n, 0);
+  const lines = stakes.map((s) => `<tr>
+      <td>${esc(s.site)} ${esc(s.stakes)}<small>${plural(s.n, "hand")}${s.rough && s.raked ? ", few raked: rough" : ""}</small></td>
+      <td>${s.raked ? `${+(s.rate * 100).toFixed(1)}%` : "none"}</td>
+      <td>${s.cap_bb ? bb(s.cap_bb) : s.raked ? `<span class="meta" title="No pot in your hands was taken a capped amount. The largest rake was ${bb(s.largest_bb)}.">not seen</span>` : "–"}</td>
+      <td>${s.raked && s.nfnd !== null ? (s.nfnd ? "yes" : "no") : "–"}</td>
+      <td>${s.n >= 100 ? `${s.per100.toFixed(1)}bb/100` : bb(s.paid_bb)}</td></tr>`).join("");
+  return `<section class="panel hd-rake"><h3>Rake <small>you paid ${bb(paid)}${n >= 100 ? `, ${((paid / n) * 100).toFixed(1)}bb per 100 hands` : ""}</small></h3>
+    <div class="scroll"><table class="combos hd-raketable">
+      <thead><tr><th>Stakes</th><th>Rate</th><th>Cap</th><th title="Pots that end before the flop aren't raked">No flop, no drop</th><th>You paid</th></tr></thead>
+      <tbody>${lines}</tbody>
+    </table></div>
+    <p class="hint">Measured from your hands: the share of the pot taken below the cap, the most taken from one pot, and your share of
+      the rake by what you put in each pot. Each stake's rake picks raked or unraked charts and is used when a hand is analyzed after
+      the flop, and the Postflop, Multiway and Preflop solvers offer it as a rake preset.</p></section>`;
 }
 
 // ---- The Progress tab's panel ---------------------------------------------------------------------

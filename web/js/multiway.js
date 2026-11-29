@@ -4,6 +4,8 @@
 import { cardsHtml, splitCards, RANKS } from "./cards.js";
 import { nodeHands, rangeFrequencies, actionText, actionColor, actionLabel } from "./data.js";
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
+import { wireRakePreset } from "./rake.js";
+import { loadStakes } from "./handdata.js";
 
 const STREETS = ["flop", "turn", "river"];
 const SEATS = [0, 1, 2];
@@ -82,9 +84,10 @@ cargo run --release --bin pt-server</code></pre>
             <label>Pot (bb) <input id="mw-pot" type="number" step="0.5" min="0.5"></label>
             <label>Stacks (bb) <input id="mw-stack" type="number" step="0.5" min="0.5"></label>
           </div>
+          <label>Rake <select id="mw-rake-preset"></select></label>
           <div class="row2">
             <label>Rake (%) <input id="mw-rake" type="number" step="0.5" min="0" value="0"></label>
-            <label>Rake cap (bb) <input id="mw-rake-cap" type="number" step="0.5" min="0" value="0"></label>
+            <label>Rake cap (bb, 0 for none) <input id="mw-rake-cap" type="number" step="0.5" min="0" value="0"></label>
           </div>
           <table class="sizes">
             <thead><tr><th></th>${SEATS.map((i) => `<th id="mw-head-${i}">P${i + 1} bets</th>`).join("")}<th>Raises</th></tr></thead>
@@ -109,6 +112,7 @@ cargo run --release --bin pt-server</code></pre>
       <aside class="panel detail" id="mw-detail"></aside>
     </div>`;
 
+  state.rakePicker = wireRakePreset(root.querySelector("#mw-rake-preset"), root.querySelector("#mw-rake"), root.querySelector("#mw-rake-cap"), loadStakes);
   const presetSel = root.querySelector("#mw-preset");
   presetSel.onchange = () => {
     const p = state.presets.find((s) => s.id === presetSel.value);
@@ -190,6 +194,7 @@ function fillForm(root, spot, board) {
   $("#mw-maxr").value = String(Math.min(3, Math.max(1, spot.max_raises || 1)));
   $("#mw-rake").value = ((spot.rake?.rate || 0) * 100).toString();
   $("#mw-rake-cap").value = (spot.rake?.cap_bb || 0).toString();
+  state.rakePicker?.sync();
   if (board) $("#mw-board").value = board;
   labelSeats(root);
   checkSize(root);

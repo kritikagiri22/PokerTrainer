@@ -100,14 +100,16 @@ export function streetStart(hand, street) {
 
 /**
  * Picks the chart for a hand: the closest stack depth (what the hero can win or lose), with
- * rake when the hand was raked. `charts` are {id, pack} with the pack loaded.
+ * rake when the game is raked. `charts` are {id, pack} with the pack loaded. `raked` says whether
+ * the stake takes rake (measured from all its hands, rake.js); without it, the hand's own rake
+ * decides, which misses raked games where hands that end before the flop aren't raked.
  */
-export function chooseChart(hand, charts) {
+export function chooseChart(hand, charts, { raked } = {}) {
   if (!charts.length) return null;
   const me = hand.players.find((p) => p.name === hand.hero);
   const others = hand.players.filter((p) => p.active && p.name !== hand.hero).map((p) => p.stack);
   const eff = Math.max(1, Math.min(me?.stack || 100, Math.max(0, ...others) || 100));
-  const raked = hand.rake > 0 || hand.pot === 0;
+  raked ??= hand.rake > 0 || hand.pot === 0;
   let best = null;
   for (const c of charts) {
     const cfg = c.pack.config;

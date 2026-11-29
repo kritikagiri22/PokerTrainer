@@ -142,6 +142,16 @@ pub fn action_label(v: &Value) -> String {
 }
 
 
+/// The rake cap in chips. A cap of 0 means no cap, as in the preflop and multiway solvers;
+/// postflop-solver takes a cap of 0 as no rake at all, so it gets the biggest pot there can be.
+pub fn rake_cap_chips(spot: &Spot) -> f64 {
+    if spot.rake.rate > 0.0 && spot.rake.cap_bb <= 0.0 {
+        (spot.pot_bb + 2.0 * spot.stack_bb) * CHIPS_PER_BB
+    } else {
+        spot.rake.cap_bb * CHIPS_PER_BB
+    }
+}
+
 /// Builds an unsolved game for a spot on a board of 3, 4 or 5 cards (e.g. "Ks7d2c" or "Ks7d2cQh").
 /// Returns the game and the starting pot in chips. Memory is not allocated yet.
 pub fn build_game(spot: &Spot, board: &str) -> Result<(PostFlopGame, i32), String> {
@@ -169,7 +179,7 @@ pub fn build_game(spot: &Spot, board: &str) -> Result<(PostFlopGame, i32), Strin
         starting_pot,
         effective_stack: (spot.stack_bb * CHIPS_PER_BB).round() as i32,
         rake_rate: spot.rake.rate,
-        rake_cap: spot.rake.cap_bb * CHIPS_PER_BB,
+        rake_cap: rake_cap_chips(spot),
         flop_bet_sizes: bet_sizes(&spot.bets.flop)?,
         turn_bet_sizes: bet_sizes(&spot.bets.turn)?,
         river_bet_sizes: bet_sizes(&spot.bets.river)?,
@@ -271,6 +281,34 @@ mod tests {
 
     fn street(bets: &str) -> StreetBets {
         StreetBets { oop: bets.into(), ip: bets.into(), raise: String::new(), donk: None }
+    }
+
+    /// A rake with no cap is taken from every pot, however big; a cap of 0 isn't "no rake".
+    #[test]
+    fn rake_without_a_cap_is_still_taken() {
+        let mut spot = Spot {
+            id: String::new(),
+            pot_bb: 10.0,
+            stack_bb: 50.0,
+            ranges: Ranges { oop: "AA".into(), ip: "KK".into() },
+            bets: Bets { flop: street("50%"), turn: street("50%"), river: street("50%") },
+            rake: Rake { rate: 0.05, cap_bb: 0.0 },
+        };
+        assert_eq!(rake_cap_chips(&spot), 110.0 * CHIPS_PER_BB);
+        spot.rake.cap_bb = 3.0;
+        assert_eq!(rake_cap_chips(&spot), 3.0 * CHIPS_PER_BB);
+        spot.rake = Rake::default();
+        assert_eq!(rake_cap_chips(&spot), 0.0);
+
+        // On the river AA beats KK every time, KK never pays a bet, so AA wins the pot of 10bb
+        // less 5% rake. With a cap of 0 taken as no rake, it would win all 10bb.
+        spot.rake = Rake { rate: 0.05, cap_bb: 0.0 };
+        let (mut game, pot) = build_game(&spot, "Qs7d2c5h3s").unwrap();
+        game.allocate_memory(false);
+        solve(&mut game, 200, 0.0, false);
+        let node = decision_node_json(&mut game, pot);
+        let ev = node["ev_bb"][0].as_f64().unwrap();
+        assert!((ev - 9.5).abs() < 0.05, "AA's EV {ev}");
     }
 
     /// Bets on a later street are sized against that street, not the whole hand.

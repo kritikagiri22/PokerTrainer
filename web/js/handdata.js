@@ -5,6 +5,7 @@
 import * as store from "./handstore.js";
 import * as H from "./hands.js";
 import { parseHands } from "./hhparse.js";
+import { measureRake, stakeKey } from "./rake.js";
 
 const SETTINGS = "pokertrainer.hands.v1";
 const ANALYSIS = { accuracy: 1.0, max_iters: 300 }; // % of the pot, iterations
@@ -53,25 +54,40 @@ function changed() {
   for (const fn of listeners) fn();
 }
 
-function gradeRow(hand, charts, setting, analysis) {
-  const chart = (setting !== "auto" && charts.find((c) => c.id === setting)) || H.chooseChart(hand, charts);
+/** Whether a stake takes rake: yes if any hand was raked, no after 20 flops without rake, else unknown. */
+function stakeRaked(stake) {
+  if (stake?.raked) return true;
+  return stake?.unraked ? false : undefined;
+}
+
+function gradeRow(hand, charts, setting, analysis, stake) {
+  const chart = (setting !== "auto" && charts.find((c) => c.id === setting)) || H.chooseChart(hand, charts, { raked: stakeRaked(stake) });
   const pre = chart ? H.gradePreflop(hand, chart.pack) : { decisions: [], notes: [], reason: "No preflop charts found.", flop: null };
   // An analysis is only good for the chart its ranges came from.
   const post = analysis && chart && analysis.chart === chart.id ? analysis : null;
-  return { hand, chart, pre, post, analysis, sum: H.handSummary(hand, pre, post) };
+  return { hand, chart, pre, post, analysis, stake, sum: H.handSummary(hand, pre, post) };
 }
 
-/** Every hand, newest first: {hand, chart, pre, post, analysis, sum}. */
+/**
+ * Every hand, newest first: {hand, chart, pre, post, analysis, stake, sum}. `stake` is the rake
+ * measured at the hand's stake (rake.js).
+ */
 export function loadRows() {
   const setting = chartSetting();
   if (!rowsPromise || rowsChart !== setting) {
     rowsChart = setting;
     rowsPromise = Promise.all([loadCharts(), store.loadHands(), store.loadAnalyses()]).then(([charts, hands, analyses]) => {
       const byKey = new Map(analyses.map((a) => [a.key, a]));
-      return hands.sort((a, b) => b.t - a.t).map((h) => gradeRow(h, charts, setting, byKey.get(h.key)));
+      const stakes = new Map(measureRake(hands).map((s) => [s.key, s]));
+      return hands.sort((a, b) => b.t - a.t).map((h) => gradeRow(h, charts, setting, byKey.get(h.key), stakes.get(stakeKey(h))));
     });
   }
   return rowsPromise;
+}
+
+/** The rake at every stake you've played, from all your hands (rake.js measureRake). */
+export async function loadStakes() {
+  return measureRake((await loadRows()).map((r) => r.hand));
 }
 
 /**
@@ -118,11 +134,22 @@ export function isLoaded(status, analysis) {
 }
 
 /**
- * Solves the flop of a hand on pt-server and grades the hero's decisions after the flop.
+ * The rake to solve a hand's flop with: what its stake takes, measured from your hands, once
+ * there are enough of them (20 raked, or 20 flops without rake). Otherwise undefined: the chart's.
+ */
+export function handRake(row) {
+  const s = row.stake;
+  if (s?.unraked) return { rate: 0, cap_bb: 0 };
+  return s?.raked && !s.rough ? s.rake : undefined;
+}
+
+/**
+ * Solves the flop of a hand on pt-server and grades the hero's decisions after the flop, with
+ * the rake of the hand's stake (or the chart's when there's nothing to measure it from).
  * `onStatus(status)` gets the solve's progress. Throws "busy" while another solve is running.
  */
 export async function analyzeHand(row, { onStatus, rake } = {}) {
-  const setup = H.postflopSpot(row.hand, row.pre, row.chart.pack, { rake });
+  const setup = H.postflopSpot(row.hand, row.pre, row.chart.pack, { rake: rake || handRake(row) });
   if (setup.reason) throw new Error(setup.reason);
   const before = await api("status");
   if (before.state === "solving") throw new Error("busy");

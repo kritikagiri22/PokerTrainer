@@ -41,12 +41,13 @@ It has three parts:
      bundled charts, or solve your own stack depth, bet sizes and rake with the local server.
      Any heads-up pot it reaches opens in the Postflop solver with both ranges filled in.
    - **Postflop solver** solves any spot you set up (ranges, board, pot, stacks, bet sizes,
-     rake) on your own machine and lets you browse the whole tree: flop, turn and river, on any turn or river
-     card, with a report of the strategy on every card. You can also **lock** how a player plays
-     at any decision (see [Node locking](#node-locking)), or make them play like a common
-     **player type** such as a calling station or a nit everywhere (see
-     [Player types](#player-types)), and solve again to find the best exploit, side by side
-     with GTO. Needs the local server below.
+     rake: pick no rake, the charts' rake or the rake measured at each stake in your hands, or
+     type one in; a cap of 0 means no cap) on your own machine and lets you browse the whole
+     tree: flop, turn and river, on any turn or river card, with a report of the strategy on
+     every card. You can also **lock** how a player plays at any decision (see
+     [Node locking](#node-locking)), or make them play like a common **player type** such as a
+     calling station or a nit everywhere (see [Player types](#player-types)), and solve again
+     to find the best exploit, side by side with GTO. Needs the local server below.
    - **Ranges** shows the preflop ranges each spot was solved with.
    - **Multiway solver** solves three-way pots, the ones you see all the time in live and
      low-stakes games: set up three ranges and a board, then browse every player's strategy,
@@ -185,7 +186,7 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
 
 - **Preflop**, every decision you made is found in a Preflop solver chart and graded by the EV
   it lost there, like a Drill answer. The chart is the one closest to the hand's stack depth
-  (with rake if the hand was raked), or one you pick. Sizes the chart doesn't have are taken as
+  (raked if the stake takes rake), or one you pick. Sizes the chart doesn't have are taken as
   its nearest size (a 3bb open is played as the chart's 2.5bb open), and the hand says so when
   they differ a lot. Hands that don't fit a 6-max chart aren't graded and are counted with the
   reason: heads-up, straddles, extra blinds, antes, an early seat of a full-ring table entering
@@ -193,11 +194,19 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
   3-bet).
 - **After the flop**, a hand that sees a flop heads-up can be solved on pt-server: **Analyze
   the flop, turn and river** sets up the spot with both ranges from the chart, the hand's real
-  pot and stacks, the usual bet sizes plus the ones the hand used, and the chart's rake, solves
-  it (a minute or a few) and grades each of your decisions in it. **Analyze the next 5** does the
+  pot and stacks, the usual bet sizes plus the ones the hand used, and the rake of the hand's
+  stake (below; the chart's rake until there are enough hands to measure it), solves it (a
+  minute or a few) and grades each of your decisions in it. **Analyze the next 5** does the
   biggest pots first. If the chart never plays your hand that way preflop, it's added to your
   range at a low weight so the solver has a strategy for it. Analyzing replaces the solve that's
   open in the Postflop solver tab (and needs no other solve to be running).
+- **Rake**, measured from your hands for every stake you played: the share of the pot taken
+  below the cap, the cap (the most taken from one pot, once two pots that would have paid more
+  were taken exactly that), whether pots that end before the flop are raked ("no flop, no
+  drop"), and the rake you paid, shared by what you put in each pot ("weighted contributed"),
+  per 100 hands once you have 100. A stake counts as raked if any of its hands was, so hands
+  that end before the flop at a no-flop-no-drop table still get a raked chart. The numbers are
+  marked rough under 20 raked hands, and flops are only solved with them from 20 on.
 - **The page**: tiles for your hands, preflop EV lost (per 100 hands once you have 100),
   preflop accuracy, EV lost per analyzed hand after the flop and your result; the situations
   where you lose the most, with **Drill**; and your hands, sorted by EV lost (or newest, pot
@@ -351,7 +360,9 @@ Under each chart, **Compared with published charts** shows how often each seat p
 or raises) in the spots where most of the money changes hands: the CO, BTN and SB opens, the BB
 and SB against a BTN open, the BB against an SB open, and the BTN and SB against a 3-bet. Each
 sits next to the range published solver charts give for raked 100bb games, marked within,
-tighter or looser; click one to open it. The published numbers and their sources are in
+tighter or looser; click one to open it. A raked chart also gets a **No rake** column, from
+the bundled chart with the same settings and no rake, showing what the rake changes in each
+spot. The published numbers and their sources are in
 `web/data/preflop/reference.json`, and `python3 scripts/calibration/preflop_check.py
 web/data/preflop/100bb-rake.json` prints the same comparison for any chart.
 
@@ -367,7 +378,8 @@ when squeezing), 4-bets to 2.2x in position and 2.5x out, and all-in as an optio
 | 50bb, rake | 50bb | 5%, capped at 3bb |
 | 200bb, rake | 200bb | 5%, capped at 3bb |
 
-To solve other settings, run pt-server and use **New solve** in the tab, or the command line:
+To solve other settings, run pt-server and use **New solve** in the tab (its **Rake** picker has
+the same presets as the Postflop solver's), or the command line:
 
 ```sh
 cd solver
@@ -444,10 +456,10 @@ player's strategy and everyone's equity on every turn or river card.
 1. Pick a preset under **Start from** (CO opens and BTN and BB call, BTN opens and the blinds
    call, UTG opens and BTN and BB call, or a limped pot), or open a three-way pot from the
    Preflop solver. Players are listed in the order they act after the flop.
-2. Set the board, pot, stacks, rake and bet sizes. Each player has their own bet sizes per
-   street; an empty box means that player only checks there (no leads). Raises are shared,
-   and **Raises per street** caps them. The line under the sizes shows how big the tree is
-   and how much memory it needs, as you type.
+2. Set the board, pot, stacks, rake (a preset, as in the Postflop solver) and bet sizes. Each
+   player has their own bet sizes per street; an empty box means that player only checks there
+   (no leads). Raises are shared, and **Raises per street** caps them. The line under the
+   sizes shows how big the tree is and how much memory it needs, as you type.
 3. Press **Solve**. The progress line shows the accuracy (exploitability, % of the pot) as it
    drops; **Stop** keeps the strategy so far. When it's done, click actions to walk the tree.
 

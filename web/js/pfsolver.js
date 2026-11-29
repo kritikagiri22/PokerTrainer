@@ -8,6 +8,8 @@ import {
   SEATS, CLASS_INDEX, COMBOS, walk, classFreqs, classEvs, actionFrequencies, actionColor, rangeCombos, rangeString, lineText,
   configSummary, lineTo, chartChecks,
 } from "./pfpack.js";
+import { wireRakePreset } from "./rake.js";
+import { loadCharts, loadStakes } from "./handdata.js";
 
 const state = {
   packs: [],
@@ -82,6 +84,7 @@ export async function initPreflopSolver(root, { onOpenSolver, onOpenMultiway, on
     e.target.value = "";
   };
   if (state.server) {
+    state.rakePicker = wireRakePreset(root.querySelector("#pf-rake-preset"), root.querySelector("#pf-rake"), root.querySelector("#pf-cap"), loadStakes);
     root.querySelector("#pf-solve").onclick = () => startSolve(root);
     root.querySelector("#pf-limp").onchange = () => syncForm(root);
   }
@@ -155,9 +158,10 @@ async function renderChecks(root) {
   const el = root.querySelector("#pf-check");
   const pack = state.pack;
   state.reference ??= fetch("data/preflop/reference.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const ref = await state.reference;
+  const [ref, twin] = await Promise.all([state.reference, unrakedTwin(pack)]);
   if (state.pack !== pack) return;
   const checks = chartChecks(pack);
+  const free = twin ? new Map(chartChecks(twin.pack).map((c) => [c.id, c])) : null;
   if (!checks.length) {
     el.innerHTML = "";
     return;
@@ -173,8 +177,10 @@ async function renderChecks(root) {
       published = `<span title="${esc(`${cap(r.note)}. ${src}`)}">${band(r.play)}</span><small class="pf-ck ${where[0]}">${where[1]}</small>`;
     }
     const split = c.call > 0.0005 ? `call ${pct(c.call, 0)}, raise ${pct(c.raise, 0)}` : `raise ${pct(c.raise, 0)}`;
+    const f = free?.get(c.id);
+    const noRake = f ? `<td title="With rake: ${signedPts(c.play - f.play)}">${pct(f.play)}<small>${signedPts(c.play - f.play)}</small></td>` : free ? "<td>–</td>" : "";
     return `<tr data-h="${esc(JSON.stringify(c.history))}" tabindex="0"><td>${esc(c.name)}<small>${split}</small></td>
-      <td>${pct(c.play)}</td><td>${published}</td></tr>`;
+      <td>${pct(c.play)}</td>${noRake}<td>${published}</td></tr>`;
   }).join("");
   const cfg = pack.config;
   const caveats = [
@@ -184,9 +190,10 @@ async function renderChecks(root) {
   const sources = Object.values(ref?.sources || {}).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("");
   el.innerHTML = `<h3>Compared with published charts</h3>
     <p class="hint">How often each seat plays on (calls or raises) where most of the money changes hands,
-    next to published numbers for raked 100bb games. Click a spot to open it.</p>
+    next to published numbers for raked 100bb games${free ? `, and in the same chart without rake (${esc(twin.name)}) with how much the rake changes it` : ""}.
+    Click a spot to open it.</p>
     <table class="combos pf-checks">
-      <thead><tr><th>Spot</th><th>Plays</th><th>Published</th></tr></thead>
+      <thead><tr><th>Spot</th><th>Plays</th>${free ? `<th title="${esc(twin.name)}">No rake</th>` : ""}<th>Published</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     ${caveats.length ? `<p class="hint">${caveats.join(" ")}</p>` : ""}
@@ -199,6 +206,20 @@ async function renderChecks(root) {
       open(e.target.closest("tr[data-h]"));
     }
   };
+}
+
+const signedPts = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)} pts`;
+
+/** The bundled chart with the same settings as `pack` but no rake, when `pack` has rake. */
+async function unrakedTwin(pack) {
+  if (!(pack.config.rake?.rate > 0)) return null;
+  const { rake, ...rest } = pack.config;
+  const key = JSON.stringify(rest, Object.keys(rest).sort());
+  const charts = await loadCharts();
+  return charts.find((c) => {
+    const { rake: r, ...other } = c.pack.config;
+    return !(r?.rate > 0) && JSON.stringify(other, Object.keys(other).sort()) === key;
+  }) || null;
 }
 
 function renderEv(root) {
@@ -516,9 +537,10 @@ function formHtml() {
       <option value="5">never (only when a raise is most of the stack)</option></select></label>
     <label class="check"><input type="checkbox" id="pf-cold"> Players can cold-call 3-bets</label>
     <label>Players who can see a flop <select id="pf-maxp"><option value="2">2</option><option value="3">3</option></select></label>
+    <label>Rake <select id="pf-rake-preset"></select></label>
     <div class="row2">
       <label>Rake (%) <input id="pf-rake" type="number" step="0.5" min="0"></label>
-      <label>Rake cap (bb) <input id="pf-cap" type="number" step="0.5" min="0"></label>
+      <label>Rake cap (bb, 0 for none) <input id="pf-cap" type="number" step="0.5" min="0"></label>
     </div>
     <label>Postflop <select id="pf-postflop">
       <option value="calibrated">Calibrated to postflop solves</option><option value="equity">Raw equity (no position or playability)</option></select></label>
@@ -540,6 +562,7 @@ function fillForm(root, cfg) {
   $("#pf-maxp").value = String(cfg.max_flop_players);
   $("#pf-rake").value = +((cfg.rake?.rate || 0) * 100).toFixed(2);
   $("#pf-cap").value = cfg.rake?.cap_bb || 0;
+  state.rakePicker?.sync();
   $("#pf-postflop").value = cfg.postflop;
   $("#pf-start").value = String(cfg.start_seat || "UTG").toUpperCase();
   syncForm(root);
