@@ -53,7 +53,7 @@ const settings = {
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
   live: { seat: "both", streets: [...STREETS], opponent: "gto", only: null },
   // streets: "both", "pre" or "post"; deal: "mix" (yours and others in the spot) or "mine".
-  hands: { streets: "both", deal: "mix", leak: null, only: null },
+  hands: { streets: "both", deal: "mix", leak: null, only: null, keys: null, label: null },
 };
 
 const ui = {
@@ -178,7 +178,7 @@ function loadSettings() {
     Object.assign(settings.flops, s.flops || {});
     const { solution, ...live } = s.live || {};
     Object.assign(settings.live, live, { only: null });
-    Object.assign(settings.hands, s.hands || {}, { only: null });
+    Object.assign(settings.hands, s.hands || {}, { only: null, keys: null, label: null });
     // Saved before player types: "exploit" meant playing against your locks.
     if (!live.opponent && solution === "exploit") settings.live.opponent = "exploit";
   } catch {}
@@ -188,7 +188,7 @@ function saveSettings() {
   try {
     const { line, ...preflop } = settings.preflop;
     const { only, ...live } = settings.live;
-    const { only: one, ...hands } = settings.hands;
+    const { only: one, keys, label, ...hands } = settings.hands;
     localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, mix: settings.mix, preflop, flops: settings.flops, live, hands }));
   } catch {}
 }
@@ -339,8 +339,9 @@ export async function refreshDrill() {
  *   {live: {only, solution}}         the solve on pt-server: whole hands, or `only` one decision
  *                                    ({history, labels})
  *   {leak: id}                       one situation of the leak report, e.g. "pre|vsopen|5"
- *   {hands: {leak, only}}            your imported hands: one situation, or `only` one decision
- *                                    (an id from handdata.js drillPool)
+ *   {hands: {leak, only, keys, label}} your imported hands: one situation, `only` one decision
+ *                                    (an id from handdata.js drillPool), or `keys` only these hands
+ *                                    (a session from the Bankroll tab, named by `label`)
  *   {review: source}                 Review mistakes of a source ("preflop", "flops", "live", "hands")
  */
 export function openDrill(spec) {
@@ -368,7 +369,9 @@ function applySpec(spec) {
     settings.source = "hands";
     settings.hands.leak = spec.hands.leak || null;
     settings.hands.only = spec.hands.only || null;
-    if (spec.hands.leak) settings.hands.streets = "both";
+    settings.hands.keys = spec.hands.keys?.length ? [...spec.hands.keys] : null;
+    settings.hands.label = settings.hands.keys ? spec.hands.label || "these hands" : null;
+    if (spec.hands.leak || settings.hands.keys) settings.hands.streets = "both";
   } else if (spec.review && SOURCES.some(([id]) => id === spec.review)) {
     settings.source = spec.review;
     settings.mode = "review";
@@ -1312,6 +1315,7 @@ async function renderHandsSettings(el) {
     ${s.only ? `<div class="onlyspot"><span>Only this decision: <b>${esc(only ? (only.kind === "pre" ? only.spot : `${cap(only.street)}, ${handDate(only.t)}`) : "not in your hands")}</b></span>
       <button class="x" id="dr-unonly" title="Drill all your mistakes">×</button></div>` : ""}
     ${s.leak && !s.only ? `<div class="onlyspot"><span>Only: <b>${esc(leakLabel(s.leak))}</b></span><button class="x" id="dr-unleak" title="Drill every situation">×</button></div>` : ""}
+    ${s.keys && !s.only ? `<div class="onlyspot"><span>Only <b>${esc(s.label || "these hands")}</b></span><button class="x" id="dr-unkeys" title="Drill all your hands">×</button></div>` : ""}
     <p class="meta">${pool.all.length} mistake${pool.all.length === 1 ? "" : "s"} in ${pool.rows.length} hand${pool.rows.length === 1 ? "" : "s"}:
       ${pre} preflop, ${pool.all.length - pre} after the flop (from the hands you analyzed).</p>
     ${s.only ? "" : `<label>Streets <select id="dr-hstreets">
@@ -1346,6 +1350,12 @@ async function renderHandsSettings(el) {
     renderHandsSettings(el);
     deal();
   });
+  $("#dr-unkeys")?.addEventListener("click", () => {
+    s.keys = null;
+    s.label = null;
+    renderHandsSettings(el);
+    deal();
+  });
 }
 
 async function dealHands() {
@@ -1358,6 +1368,10 @@ async function dealHands() {
     list = list.filter((x) => x.id === s.only);
     if (!list.length) return { message: "That decision isn't in your hands any more. Clear it to drill all your mistakes." };
   } else {
+    if (s.keys) {
+      const keys = new Set(s.keys);
+      list = list.filter((x) => keys.has(x.key));
+    }
     if (s.leak) list = list.filter((x) => handLeak(x) === s.leak);
     if (s.streets !== "both") list = list.filter((x) => x.kind === s.streets);
     if (!list.length) return { message: "None of your mistakes match these settings." };
@@ -1503,7 +1517,7 @@ async function dealReview() {
 function drillingOneSpot() {
   if (settings.source === "preflop") return !!settings.preflop.line;
   if (settings.source === "live") return !!settings.live.only;
-  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak);
+  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak || settings.hands.keys);
   return false;
 }
 
