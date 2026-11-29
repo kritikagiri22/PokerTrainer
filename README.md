@@ -19,6 +19,11 @@ It has three parts:
    - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
      or week, the situations that cost you the most and whether each one is getting better,
      your grades, streets, seats and sessions (see [Progress](#progress)).
+   - **Hands** imports your own hand histories (PokerStars, GGPoker) and grades every decision
+     you made against the solver: preflop against the charts at once, and after the flop by
+     solving the hand's flop on the local server. It lists your costliest hands and situations,
+     replays each hand with the solver's play at your decisions, and sends your mistakes to the
+     Drill (see [Hands](#hands)).
    - **Study** is a strategy browser: the 13×13 grid shows each hand class's action mix (or
      its EV or equity), you can step through the action tree, and hovering a cell shows every
      combo's frequencies, EVs and equity. Each node also shows both ranges' equity, EV and
@@ -97,6 +102,9 @@ solver. Pick where the spots come from:
   for it, turn and river cards come at random, and at showdown you see what they had. Pick
   your seat and the streets you decide on; the solver plays your hand on the others. Needs
   pt-server.
+- **Your hands**: the decisions you got wrong in the hands you imported in the Hands tab,
+  preflop and (for hands you analyzed) after the flop. Spots that cost you more come up more
+  often, dealt with the hand you had or another hand in the same spot.
 
 **Play against** picks who the other player is in **Your solve**:
 
@@ -157,6 +165,40 @@ follows that choice.
 
 The Drill keeps your last 10,000 decisions in full. Older ones are folded into daily totals, so
 the tiles and charts keep counting them, while the situation breakdowns cover the last 10,000.
+If you've imported hands, an **At the table** panel shows how you played them in the same
+window.
+
+## Hands
+
+The **Hands** tab grades the hands you actually played. Drop in the hand history files your
+site saves (or paste hands): PokerStars (including Zoom) and GGPoker's PokerCraft exports,
+No-Limit Hold'em cash games. Other sites that write the PokerStars format often work too.
+Hands are kept in your browser (IndexedDB), and importing the same file twice adds nothing.
+
+- **Preflop**, every decision you made is found in a Preflop solver chart and graded by the EV
+  it lost there, like a Drill answer. The chart is the one closest to the hand's stack depth
+  (with rake if the hand was raked), or one you pick. Sizes the chart doesn't have are taken as
+  its nearest size (a 3bb open is played as the chart's 2.5bb open), and the hand says so when
+  they differ a lot. Hands that don't fit a 6-max chart aren't graded and are counted with the
+  reason: heads-up, straddles, extra blinds, antes, an early seat of a full-ring table entering
+  the pot, or a line the chart doesn't have (a limp in a raise-or-fold chart, a cold call of a
+  3-bet).
+- **After the flop**, a hand that sees a flop heads-up can be solved on pt-server: **Analyze
+  the flop, turn and river** sets up the spot with both ranges from the chart, the hand's real
+  pot and stacks, the usual bet sizes plus the ones the hand used, and the chart's rake, solves
+  it (a minute or a few) and grades each of your decisions in it. **Analyze the next 5** does the
+  biggest pots first. If the chart never plays your hand that way preflop, it's added to your
+  range at a low weight so the solver has a strategy for it. Analyzing replaces the solve that's
+  open in the Postflop solver tab (and needs no other solve to be running).
+- **The page**: tiles for your hands, preflop EV lost (per 100 hands once you have 100),
+  preflop accuracy, EV lost per analyzed hand after the flop and your result; the situations
+  where you lose the most, with **Drill**; and your hands, sorted by EV lost (or newest, pot
+  size or result). Click a hand to replay it street by street: each of your decisions shows its
+  grade and the solver's frequencies and EVs for your hand, with **Drill this spot** and a link to
+  the same spot in the Preflop or Postflop solver.
+
+Your mistakes go to the Drill's **Your hands** source, and drilling them shows up on the
+Progress tab like any other drill.
 
 ## Node locking
 

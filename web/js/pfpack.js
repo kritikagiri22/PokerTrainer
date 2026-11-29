@@ -128,6 +128,31 @@ export function lineText(line) {
   return steps.length ? steps.join(", ") : "Folded to";
 }
 
+/** "open", "3-bet", "call": what one step of a preflop line was ({kind, level, limpers}). */
+export function stepNoun(st) {
+  if (st.kind === "raise") return st.level === 0 ? (st.limpers ? "raise" : "open") : `${st.level + 2}-bet`;
+  if (st.kind === "call") return st.level === 0 ? "limp" : "call";
+  return st.kind === "allin" ? "all-in" : st.kind;
+}
+
+/**
+ * A short name for a preflop decision: "CO first in", "BB vs BTN open", "BTN open, BB 3-bet,
+ * BTN to act". `steps` are the line's steps ({seat, kind, level, limpers}), `seat` the one to act.
+ */
+export function spotName(steps, seat) {
+  const acts = steps.filter((st) => st.kind !== "fold");
+  if (!acts.length) return `${SEATS[seat]} first in`;
+  const list = acts.map((st) => `${SEATS[st.seat]} ${stepNoun(st)}`).join(", ");
+  return acts.some((st) => st.seat === seat) ? `${list}, ${SEATS[seat]} to act` : `${SEATS[seat]} vs ${list}`;
+}
+
+/** The situation of a preflop decision, as the Drill names it: open, vsopen, squeeze, vs3b or vs4b. */
+export function spotCat(level, callers, limpers) {
+  if (level === 0) return limpers ? "vsopen" : "open";
+  if (level === 1) return callers ? "squeeze" : "vsopen";
+  return level === 2 ? "vs3b" : "vs4b";
+}
+
 /** Short config description: "100bb, 2.5bb opens, no rake". */
 export function configSummary(cfg) {
   const rake = cfg.rake?.rate ? `${+(cfg.rake.rate * 100).toFixed(2)}% rake${cfg.rake.cap_bb ? ` capped at ${cfg.rake.cap_bb}bb` : ""}` : "no rake";

@@ -11,7 +11,7 @@
 
 export const STORE = "pokertrainer.drill.v1";
 export const GRADES = ["Correct", "Small mistake", "Mistake", "Blunder"];
-export const SOURCES = [["preflop", "Preflop drills"], ["flops", "Flop drills"], ["live", "Your solve"]];
+export const SOURCES = [["preflop", "Preflop drills"], ["flops", "Flop drills"], ["live", "Your solve"], ["hands", "Your hands"]];
 export const SOURCE_NAME = Object.fromEntries(SOURCES);
 export const PF_CATS = [
   ["open", "Opens"],
@@ -27,6 +27,19 @@ const STREET_ORDER = ["preflop", "flop", "turn", "river"];
 const DAY = 86400000;
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+/**
+ * Grades a decision by the EV it gives up, as a share of the pot. Playing an action the solver
+ * takes at least a fifth of the time counts as correct: mixed actions are worth the same.
+ */
+export function grade(lossBb, potBb, freq) {
+  const lossPct = potBb > 0 ? (lossBb / potBb) * 100 : 0;
+  if (freq >= 0.2 || lossBb <= Math.max(0.02, potBb * 0.005)) return { label: "Correct", cls: "good" };
+  if (lossPct <= 3) return { label: "Small mistake", cls: "ok" };
+  if (lossPct <= 10) return { label: "Mistake", cls: "bad" };
+  return { label: "Blunder", cls: "bad" };
+}
+
 
 /** The street a log entry is on. */
 export function streetOf(e) {

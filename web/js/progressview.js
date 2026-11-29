@@ -18,7 +18,7 @@ const state = {
   open: new Set(), // situations whose spots are shown
   tables: new Set(), // charts shown as tables
   data: { log: [], daily: {} },
-  extras: [], // more panels, e.g. from imported hands: ({root, range, from, to}) => html | null
+  extras: [], // more panels, e.g. your imported hands: {render({range, from, to}) => html | null, wire(root)}
 };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -59,9 +59,9 @@ export async function initProgress(root, { onDrill } = {}) {
   refreshProgress();
 }
 
-/** Adds a panel to the dashboard (the Hands tab adds your imported hands). */
-export function addProgressPanel(fn) {
-  state.extras.push(fn);
+/** Adds a panel to the bottom of the dashboard: {render(window) => html | null, wire(root)}. */
+export function addProgressPanel(panel) {
+  state.extras.push(panel);
   if (state.root) refreshProgress();
 }
 
@@ -88,7 +88,8 @@ function render() {
   const { log, daily } = state.data;
   const win = window_();
   const totals = P.windowTotals(log, daily, { ...win, src: state.src, leak: state.leak, name: typeName });
-  const extras = state.extras.map((fn) => fn({ range: state.range, ...win })).filter(Boolean).join("");
+  const extras = state.extras.map((p) => p.render({ range: state.range, ...win })).filter(Boolean).join("");
+  const wireExtras = () => state.extras.forEach((p) => p.wire?.(body));
   if (!log.length && !Object.keys(daily).length) {
     body.innerHTML = `<div class="panel pg-empty">
       <h3>Nothing to show yet</h3>
@@ -97,6 +98,7 @@ function render() {
       ${state.onDrill ? `<button class="primary" id="pg-start">Go to the Drill</button>` : ""}
     </div>${extras}`;
     body.querySelector("#pg-start")?.addEventListener("click", () => state.onDrill({}));
+    wireExtras();
     return;
   }
   const entries = current();
@@ -121,6 +123,7 @@ function render() {
       ${state.range !== "all" ? `<button class="link" id="pg-all">Show all time</button>` : ""}</p></div>`}
     ${extras}`;
   body.querySelector("#pg-all")?.addEventListener("click", () => setRange("all"));
+  wireExtras();
   renderKpis(totals, win);
   if (!totals.n) return;
   renderCharts();

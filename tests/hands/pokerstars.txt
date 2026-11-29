@@ -1,0 +1,102 @@
+PokerStars Hand #243868457854:  Hold'em No Limit ($0.05/$0.10 USD) - 2026/11/12 15:23:45 ET
+Table 'Aase III' 6-max Seat #3 is the button
+Seat 1: hj player ($10 in chips) is sitting out
+Seat 2: coPlayer ($3.12 in chips)
+Seat 3: Hero ($10 in chips)
+Seat 4: villainSB ($10.23 in chips)
+Seat 5: villainBB ($9.85 in chips)
+Seat 6: utgPlayer ($12.40 in chips)
+villainSB: posts small blind $0.05
+villainBB: posts big blind $0.10
+*** HOLE CARDS ***
+Dealt to Hero [Ah Kd]
+utgPlayer: folds
+coPlayer: folds
+Hero: raises $0.20 to $0.30
+villainSB: folds
+villainBB: calls $0.20
+*** FLOP *** [7c 8d 2h]
+villainBB: checks
+Hero: bets $0.20
+villainBB: calls $0.20
+*** TURN *** [7c 8d 2h] [Qs]
+villainBB: checks
+Hero: checks
+*** RIVER *** [7c 8d 2h Qs] [3c]
+villainBB: bets $1
+Hero: folds
+Uncalled bet ($1) returned to villainBB
+villainBB collected $1.03 from pot
+villainBB: doesn't show hand
+*** SUMMARY ***
+Total pot $1.05 | Rake $0.02
+Board [7c 8d 2h Qs 3c]
+Seat 2: coPlayer folded before Flop (didn't bet)
+Seat 3: Hero (button) folded on the River
+Seat 4: villainSB (small blind) folded before Flop
+Seat 5: villainBB (big blind) collected ($1.03)
+Seat 6: utgPlayer folded before Flop (didn't bet)
+
+
+
+PokerStars Zoom Hand #243868460001:  Hold'em No Limit ($0.05/$0.10) - 2026/11/12 15:25:02 ET
+Table 'Donati' 6-max Seat #1 is the button
+Seat 1: btnGuy ($10 in chips)
+Seat 2: sbGuy ($10 in chips)
+Seat 3: Hero ($10.50 in chips)
+Seat 4: p4 ($10 in chips)
+Seat 5: p5 ($10 in chips)
+Seat 6: p6 ($10 in chips)
+sbGuy: posts small blind $0.05
+Hero: posts big blind $0.10
+*** HOLE CARDS ***
+Dealt to Hero [7h 2c]
+p4: folds
+p5: folds
+p6: folds
+btnGuy: raises $0.15 to $0.25
+sbGuy: folds
+Hero: calls $0.15
+*** FLOP *** [Kc Kd 5s]
+Hero: checks
+btnGuy: bets $0.10
+Hero: raises $0.40 to $0.50
+btnGuy: raises $0.80 to $1.30
+Hero: folds
+Uncalled bet ($0.80) returned to btnGuy
+btnGuy collected $1.53 from pot
+*** SUMMARY ***
+Total pot $1.55 | Rake $0.02
+Board [Kc Kd 5s]
+Seat 1: btnGuy (button) collected ($1.53)
+Seat 2: sbGuy (small blind) folded before Flop
+Seat 3: Hero (big blind) folded on the Flop
+Seat 4: p4 folded before Flop (didn't bet)
+Seat 5: p5 folded before Flop (didn't bet)
+Seat 6: p6 folded before Flop (didn't bet)
+
+
+
+PokerStars Hand #243868460555: Tournament #3412345678, $0.98+$0.12 USD Hold'em No Limit - Level I (10/20) - 2026/11/12 16:00:00 ET
+Table '3412345678 1' 9-max Seat #1 is the button
+Seat 1: a (1500 in chips)
+Seat 2: Hero (1500 in chips)
+Seat 3: c (1500 in chips)
+Hero: posts small blind 10
+c: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Hero [As Ad]
+a: folds
+Hero: raises 40 to 60
+c: folds
+Uncalled bet (40) returned to Hero
+Hero collected 40 from pot
+*** SUMMARY ***
+Total pot 40 | Rake 0
+
+
+
+PokerStars Hand #243868461111:  Omaha Pot Limit ($0.05/$0.10 USD) - 2026/11/12 16:05:00 ET
+Table 'Omaha' 6-max Seat #1 is the button
+Seat 1: a ($10 in chips)
+Seat 2: Hero ($10 in chips)

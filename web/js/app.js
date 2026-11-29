@@ -6,11 +6,13 @@ import { initReports } from "./reports.js";
 import { initSolver, prefillSolver, openSolverAt, refreshSolver } from "./solver.js";
 import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
 import { initSimplify } from "./simplifyview.js";
-import { initProgress, refreshProgress } from "./progressview.js";
+import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
+import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
   progress: document.getElementById("view-progress"),
+  hands: document.getElementById("view-hands"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
@@ -37,6 +39,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "solver") return started[name].then(() => refreshSolver(views.solver));
   if (refresh && name === "drill") return started[name].then(() => refreshDrill());
   if (refresh && name === "progress") return started[name].then(() => refreshProgress());
+  if (refresh && name === "hands") return started[name].then(() => refreshHands());
   return started[name];
 }
 
@@ -69,6 +72,12 @@ async function openPreflop({ pack, history, cls }) {
   await openPreflopAt(views.pfsolver, pack, history, cls);
 }
 
+/** Shows one of your imported hands in the Hands tab, from the Drill. */
+async function showHand(key) {
+  await show("hands", { refresh: false });
+  await openHand(key);
+}
+
 /** Drills a spot picked in one of the solver tabs. */
 async function drill(spec) {
   const shown = show("drill", { refresh: false }); // openDrill deals for the spec anyway
@@ -85,8 +94,12 @@ function start(name) {
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
-  return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress") });
+  if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
+  return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
 }
+
+// Your imported hands also show on the Progress tab.
+addProgressPanel(handsProgressPanel({ onOpen: () => show("hands"), refresh: refreshProgress }));
 
 document.querySelectorAll("header nav button").forEach((b) => (b.onclick = () => show(b.dataset.view)));
 
