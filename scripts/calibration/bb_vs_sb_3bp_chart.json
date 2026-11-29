@@ -1,0 +1,30 @@
+{
+  "id": "bb_vs_sb_3bp_chart",
+  "name": "BB vs SB, 3-bet pot",
+  "description": "SB raise, BB raise, SB call, with both ranges from the preflop chart 100bb.json. Used to fit the preflop solver's postflop model.",
+  "oop": "SB",
+  "ip": "BB",
+  "pot_bb": 18.0,
+  "stack_bb": 91.0,
+  "ranges": {
+    "oop": "ATs:0.954,A5s:0.197,A4s:0.944,A3s:0.524,KTs:0.531,K9s:0.001,KQo:0.235,QJs:0.507,QTs,Q9s:0.997,KJo:0.438,QJo:0.694,JTs,J9s,KTo:0.027,QTo:0.001,JTo:0.637,T9s,T8s:0.001,99:0.638,98s,88:0.92,87s:0.648,77:0.999,76s:0.445,66,55,44,33,22:0.002",
+    "ip": "AA,AKs,AQs,AJs,A5s:0.625,A4s:0.58,A3s:0.827,A2s:0.994,AKo,KK,KQs:0.073,KJs:0.23,KTs:0.968,AQo,KQo:0.674,QQ,AJo,QJo:0.999,JJ,ATo:0.808,QTo:0.041,JTo:0.992,TT,J9o:0.001,T9o:0.999,99,98s,Q8o:0.003,J8o:0.005,T8o:0.999,98o:0.996,88,87s:0.999,J7o:0.001,T7o:0.121,97o:0.013,87o:0.008,77,76s:0.998,66,65s:0.511,Q5o:0.003,55:0.999,A4o:0.001,K4o:0.002,Q4o:0.999,A3o:0.003,K3o:0.444,Q3o:0.962,A2o:0.66,K2o"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 66%",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  }
+}

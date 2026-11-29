@@ -122,6 +122,66 @@ export function walk(pack, history) {
   return { id, node: pack.nodes[id], reach, invested, folded, line, level, bet };
 }
 
+/** Follows (seat, kind) steps, folding every seat in between: the action indexes, or null. */
+export function findLine(pack, steps) {
+  const history = [];
+  let id = 0;
+  for (const [seat, kind] of steps) {
+    for (;;) {
+      const n = pack.nodes[id];
+      if (!n || n.t || n.cut) return null;
+      const i = n.s === seat ? n.a.findIndex((a) => a[0] === kind) : n.a.findIndex((a) => a[0] === "fold");
+      if (i < 0) return null;
+      history.push(i);
+      id = n.c[i];
+      if (n.s === seat) break;
+    }
+  }
+  return history;
+}
+
+/** The decision where `seat` first acts after `steps` (folding everyone in between). */
+export function lineTo(pack, steps, seat) {
+  const h = findLine(pack, [...steps, [seat, "fold"]]);
+  return h ? h.slice(0, -1) : null;
+}
+
+/**
+ * The spots where most of the money is won and lost, which published charts give numbers for:
+ * [id, name, steps to the decision, acting seat]. scripts/calibration/preflop_check.py measures
+ * the same ones.
+ */
+export const CHECKS = [
+  ["btn_open", "BTN opens", [], 3],
+  ["sb_open", "SB opens", [], 4],
+  ["co_open", "CO opens", [], 2],
+  ["bb_vs_btn", "BB vs a BTN open", [[3, "raise"]], 5],
+  ["sb_vs_btn", "SB vs a BTN open", [[3, "raise"]], 4],
+  ["bb_vs_sb", "BB vs a SB open", [[4, "raise"]], 5],
+  ["btn_vs_bb_3bet", "BTN vs a BB 3-bet", [[3, "raise"], [5, "raise"]], 3],
+  ["btn_vs_sb_3bet", "BTN vs a SB 3-bet", [[3, "raise"], [4, "raise"]], 3],
+  ["sb_vs_bb_3bet", "SB vs a BB 3-bet", [[4, "raise"], [5, "raise"]], 4],
+];
+
+/**
+ * How a chart plays the CHECKS spots, by combos of the acting seat's range:
+ * [{id, name, history, fold, call, raise, play}] (raise includes all-in, play is call + raise).
+ * Spots the chart doesn't have are left out.
+ */
+export function chartChecks(pack) {
+  const out = [];
+  for (const [id, name, steps, seat] of CHECKS) {
+    const history = lineTo(pack, steps, seat);
+    const at = history && walk(pack, history);
+    if (!at || at.node.t || at.node.cut) continue;
+    const freqs = actionFrequencies(at.node, at.reach[seat]);
+    const sum = (kinds) => at.node.a.reduce((t, a, i) => t + (kinds.includes(a[0]) ? freqs[i] : 0), 0);
+    const fold = sum(["fold"]);
+    out.push({ id, name, history, fold, call: sum(["call", "check"]), raise: sum(["raise", "allin"]), play: 1 - fold });
+  }
+  return out;
+}
+
 /** The line as text without the folds: "UTG Raise 2.5, BB Call". */
 export function lineText(line) {
   const steps = line.filter((s) => s.kind !== "fold").map((s) => `${SEATS[s.seat]} ${s.label}`);

@@ -339,6 +339,14 @@ reaches a flop you get every player's range, and a heads-up pot that isn't all-i
 (and bet sizes from the matching bundled spot) so you only pick a board. A three-way pot has
 **Open in Multiway solver** instead, which does the same in the Multiway solver.
 
+Under each chart, **Compared with published charts** shows how often each seat plays on (calls
+or raises) in the spots where most of the money changes hands: the CO, BTN and SB opens, the BB
+and SB against a BTN open, the BB against an SB open, and the BTN and SB against a 3-bet. Each
+sits next to the range published solver charts give for raked 100bb games, marked within,
+tighter or looser; click one to open it. The published numbers and their sources are in
+`web/data/preflop/reference.json`, and `python3 scripts/calibration/preflop_check.py
+web/data/preflop/100bb-rake.json` prints the same comparison for any chart.
+
 The bundled charts in `web/data/preflop/` all use 2.5bb opens (3bb from the SB, which raises
 or folds), 3-bets to 3x the open in position and 4x out of position (plus one open per caller
 when squeezing), 4-bets to 2.2x in position and 2.5x out, and all-in as an option from the
@@ -407,8 +415,15 @@ solve takes under a minute.
   better than offsuit ones. The model is fit separately for single-raised and 3-bet pots and
   slides toward raw equity as the stack-to-pot ratio gets smaller; three-way pots use
   three-way equity with two thirds of the position and playability terms. The numbers are in
-  `solver/src/preflop/model.rs`; `scripts/fit_realization.py` refits them from the library and
-  the extra spots in `scripts/calibration/` (`run.sh` solves those).
+  `solver/src/preflop/model.rs`, fit to eleven spots solved on 9 to 18 flops each: the
+  library's spots, a few with hand-written ranges in `scripts/calibration/`, and five blind and
+  button pots whose ranges both come from the bundled 100bb chart (`*_chart.json`: the BTN and
+  SB opening against the BB, and 3-bet pots BB against BTN, SB against BTN and BB against SB),
+  so the model is fit where the chart's own ranges meet. To refit it, solve the spots with
+  `scripts/calibration/run.sh DIR`, run `python3 scripts/fit_realization.py --extract DIR`
+  (spots without solves in `DIR` keep their saved data), copy the new numbers into `model.rs`,
+  rebuild and re-solve the charts. `preflop_check.py CHART --spots scripts/calibration` writes
+  the chart-based spots again from a new chart.
 
 ## Multiway solver
 
@@ -531,10 +546,15 @@ representative per texture.
 - The Preflop solver's charts are only as good as its postflop model: it values each hand from
   a fit to postflop solves instead of playing the flop out, so expect them to differ from
   full-game solvers by a few percent of hands at the edges of ranges. At 100bb without rake
-  it opens 16% of hands UTG, 20% HJ, 25% CO, 37% BTN and 40% SB, and the BB defends 56%
-  against a BTN open (41% calls, 15% 3-bets); next to published solver charts that's a little
-  tight on the BTN and SB. The tree also leaves out some lines: one raise size per level,
-  limps only from the SB, and at most three players see a flop.
+  it opens 16% of hands UTG, 20% HJ, 26% CO, 40% BTN and 42% SB, and the BB defends 55%
+  against a BTN open (40% calls, 15% 3-bets), both within published ranges. With rake it plays
+  tighter than published raked charts in a few blind and button spots: the BB defends 42%
+  against a BTN open (published: 52% to 58%), the BTN continues 35% of the time against an SB
+  3-bet (45% to 50%), and the BTN opens 39% (40% to 50%). One likely reason is that the
+  postflop solves the model is fit to have no turn or river raises, which understates what the
+  player defending can win; the Preflop solver tab shows the comparison for every chart. The
+  tree also leaves out some lines: one raise size per level, limps only from the SB, and at
+  most three players see a flop.
 
 ## Solver API
 
@@ -582,7 +602,8 @@ the extra bets and raises come from the weakest hands. Situations without a rule
 ## Roadmap
 
 - Rebuild the library's spots from the preflop solver's ranges.
-- Calibrate the preflop solver's postflop model on more spots and flops.
+- Calibrate the preflop solver's postflop model on postflop trees with turn and river raises,
+  to close the gap to published raked charts in blind against button spots.
 - Aggregated turn and river reports across many flops.
 - Multiway: node locking and drills on three-way solves, and suit isomorphism to make
   two-tone and monotone flops faster.

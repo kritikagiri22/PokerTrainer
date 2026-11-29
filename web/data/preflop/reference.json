@@ -1,0 +1,22 @@
+{
+  "about": "Published numbers for 100bb 6-max cash games with 2.5bb opens and rake (about NL50 to NL200), from strategy articles that quote solver charts. Sources differ in rake and bet sizes, so these are bands to check against, not targets.",
+  "stack_bb": 100,
+  "sources": {
+    "vip": {
+      "name": "VIP-Grinders, Big Blind Defense (2026): 100bb 6-max cash, NL50 to NL200 rake",
+      "url": "https://www.vip-grinders.com/defend-the-big-blind-vs-button"
+    },
+    "dc": {
+      "name": "DeucesCracked, Small Blind 3-Bet Defense Ranges (2026)",
+      "url": "https://www.deucescracked.com/blog/small-blind-3bet-defense-ranges-2026-modern-solver-theory"
+    }
+  },
+  "checks": {
+    "btn_open": { "play": [0.40, 0.50], "source": "vip", "note": "the BTN opens the top 40 to 50% of hands" },
+    "bb_vs_btn": { "play": [0.52, 0.58], "call": [0.41, 0.45], "raise": [0.11, 0.13], "source": "vip", "note": "against a 2.5bb BTN open" },
+    "sb_vs_btn": { "play": [0.18, 0.22], "raise": [0.18, 0.22], "source": "dc", "note": "the SB 3-bets 18 to 22% against a 2.5bb BTN open and almost never calls" },
+    "bb_vs_sb": { "play": [0.55, 0.62], "call": [0.42, 0.46], "raise": [0.13, 0.16], "source": "vip", "note": "against a 2.5bb SB open (the charts' SB opens 3bb, which should be defended a little less)" },
+    "btn_vs_bb_3bet": { "play": [0.35, 0.45], "source": "vip", "note": "openers fold 55 to 65% of their range to a 3-bet" },
+    "btn_vs_sb_3bet": { "play": [0.45, 0.50], "source": "dc", "note": "a BTN opener defends 45 to 50% of its range against a SB 3-bet" }
+  }
+}
