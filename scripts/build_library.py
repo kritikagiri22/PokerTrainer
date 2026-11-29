@@ -6,6 +6,8 @@
     python3 scripts/build_library.py --solves 200        # the next 200 solves, then stop
     python3 scripts/build_library.py --flops 50          # only the first 50 flops of flops/library.txt
     python3 scripts/build_library.py --spots btn_vs_bb_srp sb_vs_bb_srp
+    python3 scripts/build_library.py --spots co_vs_btn_4bp --max-flops 25 --no-index
+    python3 scripts/build_library.py --library ../data --masters /tmp/masters   # another library folder
     python3 scripts/build_library.py --status            # what's solved, per spot
     python3 scripts/build_library.py --index-only        # rewrite the index and the reports
     python3 scripts/build_library.py --repack            # pack the kept solves again (format change)
@@ -15,12 +17,19 @@ each comes up). Flops come in the order of flops/library.txt (scripts/flops.py),
 is the one that brings the rest closest to a solved flop, so every spot always has a good spread
 of textures solved, however far the library has got.
 
-What to solve next: every spot first gets --min-flops flops, one flop each in turn (most common
-spots first). After that, the next solve is the one worth the most per second: the spot's share of the flops you see,
-times how much its next flop improves its spread of textures (the gain column of
-flops/library.txt), divided by how long that spot takes to solve. So the spots you play most get
-the most flops, and an overnight run on a few cores leaves a library that's good where it counts.
-Stop it at any time: what's solved stays, and the next run picks up where it left off.
+What to solve next: every spot first gets --min-flops flops (25), one flop each in turn (most
+common spots first). After that, the next solve is the one worth the most per second: the spot's
+share of the flops you see, times its pot (a mistake costs a share of the pot, and a 4-bet pot is
+7 to 8 times a single-raised pot), times what its next flop adds, divided by how long that spot
+takes to solve. What a flop adds is how much it improves the spot's spread of textures (the gain
+column of flops/library.txt) plus the chance that a hand's flop is exactly this one. So the spots
+you play most get the most flops, and an overnight run on a few cores leaves a library that's
+good where it counts. Stop it at any time: what's solved stays, and the next run picks up where
+it left off. --max-flops caps how many flops any spot gets in a run, e.g. to bring new spots up
+to the floor and no further.
+
+Several machines can build one library at once, each with its own --spots and --no-index, and
+one --index-only run afterwards (.github/workflows/library.yml does this on GitHub's runners).
 
 Each solve is written by pt-solver as JSON to solver/cache/library/ (kept for re-packing; not in
 git) and packed into web/data/library/<spot>/<flop>.bin (scripts/libformat.py), which the web app
@@ -44,6 +53,7 @@ import libformat  # noqa: E402
 SPOTS_DIR = ROOT / "spots"
 LIBRARY = ROOT / "web" / "data" / "library"
 MASTERS = ROOT / "solver" / "cache" / "library"
+ALL_FLOPS = 22100
 SOLVER = ROOT / "solver" / "target" / "release" / "pt-solver"
 ORDER = ROOT / "flops" / "library.txt"
 
@@ -113,8 +123,8 @@ def report_of(sol):
     return out
 
 
-PUBLIC = ("id", "name", "description", "oop", "ip", "aggressor", "pot_type", "line", "chart", "share",
-          "pot_bb", "stack_bb", "ranges", "bets", "rake")
+PUBLIC = ("id", "name", "description", "oop", "ip", "aggressor", "pot_type", "family", "depth_bb", "spr",
+          "bet_band", "line", "chart", "share", "pot_bb", "stack_bb", "ranges", "bets", "rake")
 
 
 def write_index(spots=None, quiet=False):
@@ -188,6 +198,13 @@ def spot_seconds(spot, order):
     return estimate_seconds(spot, order[0][0])
 
 
+def flop_value(spot, flop_row, seconds):
+    """What solving this flop next is worth per second: share x pot x (texture gain + the chance
+    of exactly this flop) / seconds."""
+    _, count, gain = flop_row
+    return spot.get("share", 0) * spot.get("pot_bb", 1) * (gain + count / ALL_FLOPS) / seconds
+
+
 def solve(spot, flop, args):
     master = master_path(spot["id"], flop)
     if not master.exists() or args.force:
@@ -232,10 +249,12 @@ def status(spots, order):
 
 
 def main():
+    global LIBRARY, SPOTS_DIR, MASTERS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--spots", nargs="*", help="spot ids (default: every spot in spots/)")
     ap.add_argument("--flops", type=int, help="only the first N flops of flops/library.txt")
-    ap.add_argument("--min-flops", type=int, default=12, help="flops every spot gets before the rest (default 12)")
+    ap.add_argument("--min-flops", type=int, default=25, help="flops every spot gets before the rest (default 25)")
+    ap.add_argument("--max-flops", type=int, help="give no spot more than this many flops")
     ap.add_argument("--hours", type=float, help="stop starting solves after this many hours")
     ap.add_argument("--solves", type=int, help="stop after this many solves")
     ap.add_argument("--iters", type=int, default=400)
@@ -245,7 +264,14 @@ def main():
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--index-only", action="store_true")
     ap.add_argument("--repack", action="store_true", help=f"pack every solve kept in {MASTERS.relative_to(ROOT)} again, then rewrite the index")
+    ap.add_argument("--no-index", action="store_true", help="don't write index.json and reports (for one of several machines)")
+    ap.add_argument("--library", type=Path, help=f"the library folder (default {LIBRARY.relative_to(ROOT)})")
+    ap.add_argument("--spots-dir", type=Path, help=f"where the spots are (default {SPOTS_DIR.relative_to(ROOT)})")
+    ap.add_argument("--masters", type=Path, help=f"where full solves are kept (default {MASTERS.relative_to(ROOT)})")
     args = ap.parse_args()
+    LIBRARY = args.library.resolve() if args.library else LIBRARY
+    SPOTS_DIR = args.spots_dir.resolve() if args.spots_dir else SPOTS_DIR
+    MASTERS = args.masters.resolve() if args.masters else MASTERS
 
     spots = load_spots(args.spots)
     order = read_order()
@@ -278,7 +304,7 @@ def main():
         best = None
         for s in spots:
             nxt = next((i for i, (f, _, _) in enumerate(order) if f not in done[s["id"]]), None)
-            if nxt is None:
+            if nxt is None or (args.max_flops and len(done[s["id"]]) >= args.max_flops):
                 continue
             if s["id"] not in seconds:
                 seconds[s["id"]] = spot_seconds(s, order)
@@ -287,7 +313,7 @@ def main():
             if n < args.min_flops:
                 value = (1, -n, s.get("share", 0))
             else:
-                value = (0, 0, s.get("share", 0) * order[nxt][2] / seconds[s["id"]])
+                value = (0, 0, flop_value(s, order[nxt], seconds[s["id"]]))
             if best is None or value > best[0]:
                 best = (value, s, nxt)
         if best is None:
@@ -311,9 +337,10 @@ def main():
         took = time.time() - t0
         n = len(solved_flops(spot["id"]))
         seconds[spot["id"]] = (seconds[spot["id"]] * (n - 1) + took) / n if n > 1 else took
-        if count % 5 == 0:
+        if count % 5 == 0 and not args.no_index:
             write_index(quiet=True)
-    write_index()
+    if not args.no_index:
+        write_index()
 
 
 if __name__ == "__main__":

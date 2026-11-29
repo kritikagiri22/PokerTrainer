@@ -1,0 +1,43 @@
+{
+  "id": "hj_vs_bb_4bp",
+  "name": "HJ vs BB, 4-bet pot",
+  "description": "HJ raises to 2.5bb, BB 3-bets to 10bb, HJ 4-bets to 22bb, BB calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "HJ",
+  "aggressor": "HJ",
+  "pot_type": "4bp",
+  "family": "hj_vs_bb_4bp",
+  "depth_bb": 100.0,
+  "spr": 1.75,
+  "bet_band": "low",
+  "line": "HJ raises to 2.5bb, BB 3-bets to 10bb, HJ 4-bets to 22bb, BB calls",
+  "chart": "100bb, no rake",
+  "share": 0.00111,
+  "pot_bb": 44.5,
+  "stack_bb": 78.0,
+  "ranges": {
+    "oop": "AKs:0.984,AQs,AKo:0.725,KK:0.137,QQ,JJ,TT:0.916,99",
+    "ip": "AA,AKs:0.998,AJs:0.195,AKo:0.094,KK:0.138,KQs:0.728,KJs:0.399,KTs:0.001,AQo:0.769,QQ:0.202,QJs:0.07,JJ:0.044"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

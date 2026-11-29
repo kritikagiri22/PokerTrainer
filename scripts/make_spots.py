@@ -11,11 +11,15 @@ up, so the library can spend its solving time where you play the most hands:
     python3 scripts/make_spots.py --chart web/data/preflop/100bb-rake.json --suffix _rake
 
 Spot ids are the preflop aggressor, then the caller, then the pot: btn_vs_bb_srp (BTN opens, BB
-calls), bb_vs_btn_3bp (BTN opens, BB 3-bets, BTN calls), co_vs_btn_4bp. Bet sizes follow the pot
-type: two flop sizes for the preflop aggressor and for the player in position, none for a
-preflop caller out of position (they check to the aggressor: no donk bets), raises 3x on the
-flop, and one size on the turn and the river with no raises there, like the bundled spots have
-always had.
+calls), bb_vs_btn_3bp (BTN opens, BB 3-bets, BTN calls), co_vs_btn_4bp. That's the spot's
+`family`. Charts at other stack depths than 100bb add the depth: btn_vs_bb_srp_150bb. Every spot
+also says its `depth_bb` (the starting stacks) and `spr` (stack behind over the pot on the flop).
+
+Bet sizes follow the stack-to-pot ratio, in four bands (bet_band()): two flop sizes for the
+preflop aggressor and for the player in position, none for a preflop caller out of position
+(they check to the aggressor: no donk bets), raises 3x on the flop, one size on the turn and the
+river with no raises there, and from a ratio of 20 up a 150% overbet on the turn and river too.
+At 100bb the bands give single-raised, 3-bet and 4-bet pots the trees the library always had.
 """
 
 import argparse
@@ -32,24 +36,41 @@ POT_NAMES = {1: "srp", 2: "3bp", 3: "4bp"}
 POT_TEXT = {"srp": "single-raised pot", "3bp": "3-bet pot", "4bp": "4-bet pot"}
 
 
-def bets(pot_type, oop_aggressor):
-    """Bet sizes by pot type. A preflop caller out of position checks the flop to the aggressor
-    (no donk bets): leading is rare in solver play, and leaving it out halves the tree."""
-    big = {"srp": "75%", "3bp": "66%", "4bp": "50%"}[pot_type]
-    two = f"33%, {big}"
-    flop = {"oop": two if oop_aggressor else "", "ip": two, "raise": "3x"}
-    if pot_type == "4bp":
-        # Little is left behind: one flop size and all-in as the only raise.
-        flop = {"oop": "33%" if oop_aggressor else "", "ip": "33%", "raise": "a"}
+def bet_band(spr):
+    """The bet tree's band for a stack-to-pot ratio on the flop: low, medium, high or deep."""
+    if spr < 2.5:
+        return "low"
+    if spr < 7:
+        return "medium"
+    if spr < 20:
+        return "high"
+    return "deep"
+
+
+def bets(spr, oop_aggressor):
+    """Bet sizes by stack-to-pot ratio. A preflop caller out of position checks the flop to the
+    aggressor (no donk bets): leading is rare in solver play, and leaving it out halves the tree.
+
+    low (under 2.5, 4-bet pots at 100bb): one flop size, all-in as the only raise, 50% on the
+      turn and all-in on the river.
+    medium (2.5 to 7, 3-bet pots at 100bb): 33% and 66% on the flop.
+    high (7 to 20, single-raised pots at 100bb): 33% and 75% on the flop.
+    deep (20 and up): as high, plus a 150% overbet on the turn and the river, without which deep
+      stacks can't get in by the river (it changes the flop strategy measurably at 200bb).
+    """
+    band = bet_band(spr)
+    if band == "low":
         return {
-            "flop": flop,
+            "flop": {"oop": "33%" if oop_aggressor else "", "ip": "33%", "raise": "a"},
             "turn": {"oop": "50%", "ip": "50%", "raise": ""},
             "river": {"oop": "a", "ip": "a", "raise": ""},
         }
+    two = "33%, 66%" if band == "medium" else "33%, 75%"
+    turn, river = ("66%, 150%", "75%, 150%") if band == "deep" else ("66%", "75%")
     return {
-        "flop": flop,
-        "turn": {"oop": "66%", "ip": "66%", "raise": ""},
-        "river": {"oop": "75%", "ip": "75%", "raise": ""},
+        "flop": {"oop": two if oop_aggressor else "", "ip": two, "raise": "3x"},
+        "turn": {"oop": turn, "ip": turn, "raise": ""},
+        "river": {"oop": river, "ip": river, "raise": ""},
     }
 
 
@@ -102,7 +123,13 @@ def describe(pack, st):
     return ", ".join(parts), aggressor, raises
 
 
-def make(pack, chart_name, min_share, suffix):
+def make(pack, chart_name, min_share, suffix=None):
+    """The chart's heads-up spots with at least min_share of its flops, most common first, and
+    the share of hands that see a flop. suffix is added to every id; by default it's the depth
+    (_150bb) for any chart that isn't 100bb deep."""
+    depth = pack["config"]["stack_bb"]
+    if suffix is None:
+        suffix = "" if depth == 100 else f"_{depth:g}bb"
     flops = walk(pack)
     total = sum(p for p, _ in flops)
     spots = []
@@ -119,7 +146,9 @@ def make(pack, chart_name, min_share, suffix):
         stack = pack["config"]["stack_bb"] - st.invested[oop]
         if stack <= 0:
             continue  # all-in before the flop
-        sid = f"{SEATS[aggressor].lower()}_vs_{SEATS[caller].lower()}_{pot_type}{suffix}"
+        family = f"{SEATS[aggressor].lower()}_vs_{SEATS[caller].lower()}_{pot_type}"
+        sid = family + suffix
+        spr = stack / node["pot"]
         rake = pack["config"].get("rake") or {"rate": 0, "cap_bb": 0}
         rake_text = "no rake" if not rake.get("rate") else f"{rake['rate'] * 100:g}% rake capped at {rake.get('cap_bb', 0):g}bb"
         spots.append({
@@ -130,13 +159,17 @@ def make(pack, chart_name, min_share, suffix):
             "ip": SEATS[ip],
             "aggressor": SEATS[aggressor],
             "pot_type": pot_type,
+            "family": family,
+            "depth_bb": depth,
+            "spr": round(spr, 2),
+            "bet_band": bet_band(spr),
             "line": line,
             "chart": chart_name,
             "share": round(prob / total, 5),
             "pot_bb": round(node["pot"], 2),
             "stack_bb": round(stack, 2),
             "ranges": {"oop": range_string(st.reach[oop]), "ip": range_string(st.reach[ip])},
-            "bets": bets(pot_type, aggressor == oop),
+            "bets": bets(spr, aggressor == oop),
             "rake": {"rate": rake.get("rate", 0), "cap_bb": rake.get("cap_bb", 0)},
         })
     # The same pot can be reached by more than one line (e.g. a cold call and an overcall):
@@ -153,7 +186,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--chart", default=os.path.join(ROOT, "web", "data", "preflop", "100bb.json"))
     ap.add_argument("--min-share", type=float, default=0.01, help="smallest share of flops to write a spot for (default 0.01)")
-    ap.add_argument("--suffix", default="", help="added to every spot id, e.g. _rake for a second library")
+    ap.add_argument("--suffix", help="added to every spot id, e.g. _rake for a second library "
+                    "(default: the depth, e.g. _150bb, for charts that aren't 100bb deep)")
+    ap.add_argument("--out", default=SPOTS_DIR, help="where to write the spots (default spots/)")
     ap.add_argument("--dry-run", action="store_true", help="list the spots without writing them")
     args = ap.parse_args()
     pack = json.load(open(args.chart))
@@ -167,9 +202,11 @@ def main():
     print(f"{chart_name}: {total * 100:.1f}% of hands see a flop; {len(spots)} heads-up spots with at least "
           f"{args.min_share * 100:g}% of flops cover {sum(s['share'] for s in spots) * 100:.1f}% of them")
     for s in spots:
-        print(f"  {s['id']:18} {s['share'] * 100:5.1f}%  pot {s['pot_bb']:5.1f}bb, {s['stack_bb']:5.1f}bb behind  {s['line']}")
+        print(f"  {s['id']:24} {s['share'] * 100:5.2f}%  pot {s['pot_bb']:5.1f}bb, {s['stack_bb']:5.1f}bb behind, "
+              f"ratio {s['spr']:4.1f} ({s['bet_band']})  {s['line']}")
         if not args.dry_run:
-            with open(os.path.join(SPOTS_DIR, f"{s['id']}.json"), "w") as f:
+            os.makedirs(args.out, exist_ok=True)
+            with open(os.path.join(args.out, f"{s['id']}.json"), "w") as f:
                 json.dump(s, f, indent=2)
                 f.write("\n")
 

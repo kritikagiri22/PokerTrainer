@@ -250,3 +250,17 @@ test("turn reports: every turn card after each flop line that sees one", async (
 test("a file that isn't from the library is refused", () => {
   assert.throws(() => D.decodeLibraryFile(new TextEncoder().encode("{\"nodes\":[]}")), /Not a library file/);
 });
+
+test("the hosted library fills in spots the local one lacks or has fewer flops of", () => {
+  const spot = (id, n) => ({ id, flops: Array.from({ length: n }, (_, i) => ({ flop: `f${i}` })) });
+  const local = { format: 1, spots: [spot("a", 5), spot("b", 3)], flops: [] };
+  const hosted = { format: 1, spots: [spot("a", 2), spot("b", 9), spot("c", 1)], flops: [] };
+  const merged = D.mergeIndexes(local, hosted, "https://example.test/lib");
+  const byId = Object.fromEntries(merged.spots.map((s) => [s.id, s]));
+  assert.equal(byId.a.flops.length, 5);
+  assert.equal(byId.a.base, undefined); // stays local
+  assert.equal(byId.b.flops.length, 9);
+  assert.equal(byId.b.base, "https://example.test/lib");
+  assert.equal(byId.c.base, "https://example.test/lib");
+  assert.equal(D.mergeIndexes(local, null), local);
+});

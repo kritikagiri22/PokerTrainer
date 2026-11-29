@@ -521,18 +521,28 @@ prints the tree size and memory, and `--iters`, `--accuracy`, `--check-every` an
 
 ## The solution library
 
-The library is every heads-up pot that at least 1% of the flops you see at a 6-max table come
-from (17 spots, about 80% of all flops), each solved on as many flops as the time spent
-building it allowed, the spots you play most getting the most. `web/data/library/index.json`
-lists the spots and their solved flops; the Study tab shows how many each one has.
+The library is every heads-up pot at a 6-max table that the 100bb preflop chart reaches the
+flop with: 15 single-raised pots, 15 3-bet pots and 18 4-bet pots, 92% of all flops. Each is
+solved on as many flops as the time spent building it allowed, the spots that matter most getting
+the most. `web/data/library/index.json` lists the spots and their solved flops; the Study tab
+shows how many each one has.
 
-- **Spots** (`spots/*.json`, written by `scripts/make_spots.py`): who raised and who called,
-  the pot, the stacks and both ranges, taken from the 100bb no-rake preflop chart
-  (`web/data/preflop/100bb.json`), with how often each pot comes up. Bet sizes: 33% and 75% of
-  the pot on the flop (33% and 66% in 3-bet pots) for the preflop raiser and for the player in
-  position, raises to 3x, one size on the turn (66%) and the river (75%) with no raises there.
-  The preflop caller out of position checks the flop to the raiser: leading is rare in solver
-  play, and leaving it out halves the tree.
+The library has two homes. `web/data/library/` in this branch is the copy the app ships with.
+The `library-data` branch is where GitHub's runners grow it (`.github/workflows/library.yml`).
+The app reads both and uses, for each spot, whichever copy has more flops solved, fetching
+`library-data` files from `raw.githubusercontent.com` as you open them. Offline, the local copy
+works on its own.
+
+- **Spots** (`spots/*.json`, written by `scripts/make_spots.py --min-share 0.0005`): who raised
+  and who called, the pot, the stacks and both ranges, taken from the 100bb no-rake preflop chart
+  (`web/data/preflop/100bb.json`), with how often each pot comes up and its stack-to-pot ratio.
+  Bet sizes follow the ratio: 33% and 75% of the pot on the flop in single-raised pots, 33% and
+  66% in 3-bet pots, for the preflop raiser and for the player in position, raises to 3x, one
+  size on the turn (66%) and the river (75%) with no raises there. 4-bet pots, with about two
+  pots behind, bet 33% on the flop with all-in as the only raise, 50% on the turn and all-in on
+  the river. Pots deeper than 20 times the pot (stacks over about 150bb) add a 150% overbet on
+  the turn and river. The preflop caller out of position checks the flop to the raiser: leading
+  is rare in solver play, and leaving it out halves the tree.
 - **Flops.** Of the 22,100 flops, 1,755 are different up to suits (Ks7d2c plays exactly like
   Kh7c2s), so each is solved once and any flop you type is read from it with the suits renamed.
   `flops/library.txt` (from `scripts/flops.py`) puts all 1,755 in the order to solve them: each
@@ -558,12 +568,23 @@ python3 scripts/build_library.py --status       # how many flops each spot has
 python3 scripts/build_library.py --spots btn_vs_bb_srp --flops 100   # one spot, its first 100 flops
 ```
 
-Every spot first gets 12 flops, one spot at a time, most common spots first. After that the next
-solve is the one worth the most per second: how often the spot comes up, times how much its next
-flop improves its spread of textures, over how long that spot takes to solve. Stop it whenever
+Every spot first gets 25 flops, one spot at a time, most common spots first. After that the next
+solve is the one worth the most per second: how often the spot comes up, times its pot, times
+what its next flop adds (how much it improves the spread of textures, plus the chance that a
+hand's flop is exactly that one), over how long that spot takes to solve. Stop it whenever
 you like: what's solved stays, and the next run carries on. Each solve takes 10 seconds to two
 minutes on 4 cores to 0.5% of the pot. The full solves are also kept in `solver/cache/library/`
 (not in git), so `--repack` can pack them again after a change to the file format.
+
+### Grow it on GitHub's runners
+
+Edit `.github/library-run.json` (which spots, how many flops each, how many machines, how long)
+and push it to the `library-build` branch. `.github/workflows/library.yml` builds pt-solver,
+splits the spots across up to that many runners (`scripts/plan_shards.py`, one spot never on two
+machines), solves them with `build_library.py --no-index`, pushes each machine's files to the
+`library-data` branch (`scripts/push_library.sh` retries when another machine pushed first) and
+then rewrites the index and reports there. Standard runners are free in public repositories:
+4 cores and 16 GB each, up to 6 hours a job.
 
 ### Add your own spot
 

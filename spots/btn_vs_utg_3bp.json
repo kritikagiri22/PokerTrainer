@@ -1,0 +1,43 @@
+{
+  "id": "btn_vs_utg_3bp",
+  "name": "BTN vs UTG, 3-bet pot",
+  "description": "UTG raises to 2.5bb, BTN 3-bets to 7.5bb, UTG calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "UTG",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "3bp",
+  "family": "btn_vs_utg_3bp",
+  "depth_bb": 100.0,
+  "spr": 5.61,
+  "bet_band": "medium",
+  "line": "UTG raises to 2.5bb, BTN 3-bets to 7.5bb, UTG calls",
+  "chart": "100bb, no rake",
+  "share": 0.00597,
+  "pot_bb": 16.5,
+  "stack_bb": 92.5,
+  "ranges": {
+    "oop": "AQs,AJs:0.996,ATs:0.544,QQ:0.535,JJ:0.753,TT,99,88:0.435,77:0.63,66:0.978",
+    "ip": "AA,AKs,AQs:0.144,A8s:0.168,A7s:0.504,A5s,A4s,A3s,A2s:0.967,AKo,KK,KJs:0.425,KTs,K9s:0.998,AQo:0.999,KQo,QQ,QJs:0.817,QTs:0.001,AJo:0.233,JJ,TT,99:0.121"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}
