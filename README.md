@@ -100,9 +100,14 @@ solver. Pick where the spots come from:
   the situations and your seat. **Close decisions** (the default) deals only the hands the
   solver mixes with or that sit at the edge of a range; **Every hand** deals hands as often as
   they reach the spot.
-- **Flops**: flop decisions from the solution library: the first decision, facing a bet or
-  raise, or anywhere on the flop. Spots come up as often as they do at the table, and flops as
-  often as the flops each solved one stands for, in random suits.
+- **Flops**: decisions from the solution library on the flop, the turn, the river or any
+  street: the first decision on the street, facing a bet or raise, or any. Spots come up as
+  often as they do at the table, and flops as often as the flops each solved one stands for, in
+  random suits. For the turn and river, the flop line to the turn is picked as often as the
+  ranges take it, the turn card at random, and pt-server solves the rest of the hand from the
+  ranges the line leaves (well under a second); the turn and river are played the way that solve
+  plays the ranges until a decision on your street comes up. Turn and river mistakes come back
+  for review like flop ones (solved again when they do). The turn and river need the server.
 - **Your solve**: whole hands, flop to river, on the spot you solved in the Postflop solver
   tab. The other player is dealt a real hand from their range and plays the solver's strategy
   for it, turn and river cards come at random, and at showdown you see what they had. Pick
