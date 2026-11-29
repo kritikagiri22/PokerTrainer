@@ -24,6 +24,9 @@
   --lock-bg: #f1ecfe;
   --less: #1d5fc9;
   --more: #b4461d;
+  /* The two ranges in the range explorer. */
+  --ex-a: #2f6fde;
+  --ex-b: #d9692b;
   /* Grades on the Progress tab: checked for color-blind separation in both modes. */
   --grade-0: #2e9d5b;
   --grade-1: #dfac35;
@@ -45,6 +48,8 @@
     --lock-bg: #2a2340;
     --less: #7aa7f5;
     --more: #f29a6b;
+    --ex-a: #6f9df2;
+    --ex-b: #ee8a52;
     --grade-0: #3fae6a;
     --grade-1: #c4962a;
     --grade-2: #e0574a;
@@ -85,20 +90,19 @@ main { padding: 16px; }
   padding: 14px;
   min-width: 0;
 }
-.study, .trainer, .ranges, .reports {
+.study, .trainer, .reports {
   display: grid;
   gap: 16px;
   align-items: start;
 }
 .study { grid-template-columns: 280px minmax(320px, 640px) minmax(260px, 1fr); }
 .trainer { grid-template-columns: 260px minmax(320px, 1fr) 300px; }
-.ranges { grid-template-columns: 260px repeat(2, minmax(280px, 520px)); }
 .reports { grid-template-columns: 260px minmax(0, 1fr); }
 .trainer.drill { grid-template-columns: 260px minmax(320px, 1fr) 320px; }
 #dr-table.waiting > * { opacity: 0.45; pointer-events: none; transition: opacity 0.15s; }
 .study.pfsolver { grid-template-columns: 280px minmax(320px, 620px) minmax(260px, 1fr); }
 @media (max-width: 1100px) {
-  .study, .study.pfsolver, .trainer, .trainer.drill, .ranges, .reports { grid-template-columns: 1fr; }
+  .study, .study.pfsolver, .trainer, .trainer.drill, .reports { grid-template-columns: 1fr; }
   .trainer .table { order: -1; }
 }
 
@@ -664,6 +668,54 @@ table.pg-rvtable td:last-child { white-space: nowrap; }
 /* Rake measured from your hands (Hands tab) */
 table.hd-raketable td:not(:first-child), table.hd-raketable th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 table.hd-raketable td:first-child { white-space: normal; }
+
+/* Range explorer (Ranges tab) */
+.explorer { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ex-controls textarea { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ex-controls h3 { margin-top: 0; }
+.ex-deal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 8px; }
+.ex-deal button { padding: 6px 2px; }
+#ex-solver button { width: 100%; margin-top: 4px; }
+.ex-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; min-width: 0; }
+.ex-out h3 { margin: 0 0 6px; }
+.ex-out h4 { margin: 0 0 6px; font-size: 13px; }
+.ex-summary, .ex-grids, .ex-survey { grid-column: 1 / -1; }
+.ex-summary .ex-board { display: flex; gap: 6px; margin-bottom: 8px; }
+.ex-summary p { margin: 8px 0 0; }
+.ex-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.ex-dot.ex-a, .ex-bar i.ex-a, .ex-eqbar .ex-a { background: var(--ex-a); }
+.ex-dot.ex-b, .ex-bar i.ex-b, .ex-eqbar .ex-b { background: var(--ex-b); }
+.ex-eqbar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-top: 10px; font-weight: 600; font-size: 13px; }
+.ex-eqbar span { display: flex; align-items: center; padding: 0 10px; color: #fff; white-space: nowrap; overflow: hidden; min-width: 0; }
+.ex-eqbar .ex-b { justify-content: flex-end; }
+.ex-chart { margin: 4px 0 10px; }
+.ex-chart svg { display: block; width: 100%; height: auto; }
+.ex-chart figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.ex-gridline { stroke: var(--line); stroke-width: 1; }
+.ex-tick { fill: var(--muted); font-size: 11px; }
+.ex-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.ex-line.ex-a { stroke: var(--ex-a); }
+.ex-line.ex-b { stroke: var(--ex-b); }
+.ex-bar { display: inline-block; width: 56px; height: 8px; border-radius: 4px; background: var(--cell-empty); margin-right: 6px; vertical-align: 0; overflow: hidden; }
+.ex-bar i { display: block; height: 100%; }
+.ex-typetable td small { display: inline; margin-left: 6px; }
+.ex-buckets td:not(:first-child), .ex-typetable td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.ex-cardtable-wrap { overflow-x: auto; }
+table.ex-cardtable { border-collapse: separate; border-spacing: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
+table.ex-cardtable th { color: var(--muted); font-weight: 600; padding: 2px; }
+table.ex-cardtable th.suit-h { color: var(--suit-h); }
+table.ex-cardtable th.suit-d { color: var(--suit-d); }
+table.ex-cardtable th.suit-c { color: var(--suit-c); }
+table.ex-cardtable td { min-width: 26px; height: 24px; text-align: center; border-radius: 4px; cursor: pointer; color: var(--text); }
+table.ex-cardtable td:hover { outline: 2px solid var(--text); outline-offset: -2px; }
+table.ex-cardtable td.ex-dead { background: var(--cell-empty); opacity: 0.4; cursor: default; }
+.ex-gridpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.ex-grid .cell b { color: var(--text); }
+#ex-cls { margin-top: 10px; max-width: 520px; }
+.ex-surveytable th small { display: block; font-weight: 400; }
+.ex-surveytable td { white-space: nowrap; }
+button.linkish { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+@media (max-width: 900px) { .explorer { grid-template-columns: minmax(0, 1fr); } }
 
 /* Bankroll */
 .bankrollview, #br-body { display: grid; gap: 16px; min-width: 0; }

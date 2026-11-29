@@ -1,6 +1,6 @@
 import { initStudy, openInStudy } from "./study.js";
 import { initDrill, openDrill, refreshDrill } from "./drill.js";
-import { initRanges } from "./ranges.js";
+import { initExplorer } from "./explorerview.js";
 import { initMultiway, prefillMultiway } from "./multiway.js";
 import { initReports } from "./reports.js";
 import { initSolver, prefillSolver, openSolverAt, refreshSolver } from "./solver.js";
@@ -60,6 +60,13 @@ async function openSolver(spot) {
   prefillSolver(views.solver, spot);
 }
 
+/** Opens a heads-up pot from the range explorer in the postflop Solver, with its board. */
+async function openSolverBoard(spot, board) {
+  await openSolver(spot);
+  const input = views.solver.querySelector("#sv-board");
+  if (input && board) input.value = board;
+}
+
 /** Opens a three-way pot from the preflop solver in the Multiway solver, ready for a board. */
 async function openMultiway(spot) {
   await show("multiway");
@@ -93,7 +100,7 @@ async function drill(spec) {
 
 function start(name) {
   if (name === "study") return initStudy(views.study);
-  if (name === "ranges") return initRanges(views.ranges);
+  if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
   if (name === "solver") return initSolver(views.solver, { onDrill: drill });
   if (name === "multiway") return initMultiway(views.multiway);
   if (name === "pfsolver") return initPreflopSolver(views.pfsolver, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
