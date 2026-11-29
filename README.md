@@ -24,6 +24,10 @@ It has three parts:
      solving the hand's flop on the local server. It lists your costliest hands and situations,
      replays each hand with the solver's play at your decisions, and sends your mistakes to the
      Drill (see [Hands](#hands)).
+   - **Bankroll** tracks your real results: every session from your hand histories (and the
+     live ones you log), by stake and date, with your win rate, the rake you paid, how lucky your
+     all-ins were, and what the leaks the solver finds in the same hands cost you in money (see
+     [Bankroll](#bankroll)).
    - **The review coach** explains every decision you drill or replay in plain language: the
      board, both ranges and who has the strongest hands, your hand and where it sits in your
      range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
@@ -227,6 +231,38 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
 
 Your mistakes go to the Drill's **Your hands** source, and drilling them shows up on the
 Progress tab like any other drill.
+
+## Bankroll
+
+The **Bankroll** tab tracks whether you're actually winning, and what your leaks cost you at the
+table.
+
+- **Sessions from your hands.** Every hand you import in the Hands tab is counted: hands at one
+  site with less than 30 minutes between them make a session. Each one has its stakes, length,
+  result in money and big blinds, the rake you paid, and all-in luck: when you were all-in
+  against one player before the river and their cards were shown, the result you'd expect from
+  your equity at that moment against what you got. Open a session for the solver's grades of
+  your decisions in it (mistakes, EV lost, the situations that cost the most, the costliest
+  hands, which open in the Hands tab) and **Drill this session's mistakes**.
+- **Sessions you log.** For live games, or sites the import can't read: date, start, hours,
+  where, stakes (`$1/$2`, `0.25/0.5` or `NL50`), buy-in, cash-out and, if you know it, the
+  number of hands. Don't log online sessions you also import, or they count twice.
+- **Tags and notes.** Tag any session (tired, tilted, A-game, or your own) and add a note.
+  **By how you played** shows your results per tag.
+- **The page**: your result, win rate in bb per 100 hands (sessions with a hand count) and per
+  hour (sessions with a time), the win rate of your hand histories without all-in luck, and the
+  EV the solver says your decisions gave up per 100 hands; your bankroll over time (with a
+  starting amount, deposits and withdrawals) or your running result; **By stake** with each
+  stake's win rates, its spread (± one standard deviation per 100 hands, from your sessions) and
+  rake; **What your leaks cost**, each situation where you lose EV in bb per 100 hands and in
+  money per 1,000 hands at the stake you play most, with **Drill it**; and **Mistakes and
+  results**, your sessions split by how many mistakes you made, with each half's win rate.
+- **Bankroll rule**: how many buy-ins (100 big blinds) your bankroll is at each stake you play,
+  against the number you want behind you (30 by default).
+
+Logged sessions, tags, notes and the bankroll are kept in your browser (localStorage). **Save a
+backup** downloads them as JSON, which **Import a backup** merges back in (on another browser
+too), and **Spreadsheet (CSV)** saves every session shown.
 
 ## Range vs range
 
