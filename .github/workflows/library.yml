@@ -1,0 +1,97 @@
+# Grows the solution library on GitHub's runners. Edit .github/library-run.json and push to
+# library-build to start a run: one job builds pt-solver and splits the spots across machines
+# (scripts/plan_shards.py), each machine solves its spots (scripts/build_library.py) and pushes
+# the packed files to the library-data branch, and a last job rewrites the index and reports.
+# The web app reads library-data next to its own web/data/library (web/js/data.js).
+name: Library
+
+on:
+  push:
+    branches: [library-build]
+    paths: [".github/library-run.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: library
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            solver/target
+          key: solver-${{ runner.os }}-${{ hashFiles('solver/Cargo.lock', 'solver/src/**') }}
+          restore-keys: solver-${{ runner.os }}-
+      - name: Build pt-solver
+        working-directory: solver
+        run: cargo build --release --bin pt-solver
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pt-solver
+          path: solver/target/release/pt-solver
+          retention-days: 1
+      - name: Split the spots across machines
+        id: plan
+        run: echo "matrix=$(python3 scripts/plan_shards.py --run .github/library-run.json --library data)" >> "$GITHUB_OUTPUT"
+
+  solve:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: pt-solver
+          path: solver/target/release
+      - run: chmod +x solver/target/release/pt-solver
+      - name: Solve
+        run: |
+          MAX=$(python3 -c "import json; print(json.load(open('.github/library-run.json')).get('max_flops') or '')")
+          python3 scripts/build_library.py --spots ${{ matrix.spots }} --hours ${{ matrix.hours }} \
+            ${MAX:+--max-flops $MAX} --no-index --library data --masters "$RUNNER_TEMP/masters"
+      - name: Push the solves
+        if: always()
+        run: scripts/push_library.sh data "Solve ${{ matrix.spots }}" ${{ matrix.spots }}
+
+  index:
+    needs: [plan, solve]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - name: Rewrite the index and reports
+        run: python3 scripts/build_library.py --index-only --library data
+      - name: Push the index
+        run: scripts/push_library.sh data "Rewrite the library index" index.json '*/reports.json'
