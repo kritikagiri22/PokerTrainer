@@ -365,6 +365,7 @@ function applySpec(spec) {
     settings.source = "live";
     settings.live.only = spec.live.only || null;
     if (spec.live.solution) settings.live.opponent = spec.live.solution === "exploit" ? "exploit" : "gto";
+    if (spec.live.opponent && types.profileById(spec.live.opponent)) settings.live.opponent = spec.live.opponent;
   } else if (spec.hands) {
     settings.source = "hands";
     settings.hands.leak = spec.hands.leak || null;

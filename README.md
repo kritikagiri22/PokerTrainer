@@ -28,6 +28,9 @@ It has three parts:
      live ones you log), by stake and date, with your win rate, the rake you paid, how lucky your
      all-ins were, and what the leaks the solver finds in the same hands cost you in money (see
      [Bankroll](#bankroll)).
+   - **Opponents** profiles every player in your imported hands: VPIP, PFR, 3-bet, c-bets,
+     folds to c-bets, aggression and showdowns, the player type each one plays like and what to
+     do against them (see [Opponents](#opponents)).
    - **The review coach** explains every decision you drill or replay in plain language: the
      board, both ranges and who has the strongest hands, your hand and where it sits in your
      range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
@@ -261,6 +264,29 @@ table.
 Logged sessions, tags, notes and the bankroll are kept in your browser (localStorage). **Save a
 backup** downloads them as JSON, which **Import a backup** merges back in (on another browser
 too), and **Spreadsheet (CSV)** saves every session shown.
+
+## Opponents
+
+The **Opponents** tab profiles every player in the hands you import in the Hands tab (only the
+hands you were dealt into, so the stats are from your tables).
+
+- **The list**: each player's hands with you, VPIP, PFR, 3-bet, fold to c-bet, aggression
+  factor and WTSD, the player type their stats match, and your result in the hands you both
+  played. Sort by any column, find a player by name, and pick how many hands a player needs to
+  show up.
+- **The profile**: their style (tight or loose, passive or aggressive), the player type they
+  play like (calling station, nit, maniac, gives up on the turn, rarely bluffs the river: the
+  same types as [Player types](#player-types)), their result and yours against them.
+- **What to do against them**: every stat that's outside what a solid winning regular shows,
+  biggest miss first, with what to do about it ("Folds to flop c-bets too often: c-bet most of
+  your range, small"). Reads on few chances are marked as early.
+- **Stats**: preflop (VPIP, PFR, 3-bet, fold to 3-bet, steal, big blind folds to steals, limp,
+  opens by seat) and after the flop (c-bet, fold to c-bet, turn barrel, fold to a turn barrel,
+  check-raise, river bet, fold to a river bet, WTSD, W$SD, AF), each with how many chances it
+  rests on and the range a regular shows.
+- **Practice**: drill the hands you played against them, or drill against their player type in
+  the Drill (on the solve on the local server, scored against the best exploit).
+- **Notes**: a note on each player and a player type of your own, saved in your browser.
 
 ## Review coach
 
