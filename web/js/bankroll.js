@@ -203,6 +203,9 @@ export function handSessions(rows, { gap = GAP, luck = allInLuck } = {}) {
   const bySite = new Map();
   for (const r of rows) {
     if (!r.hand?.t) continue;
+    // Hands you logged at a live table belong to the live session you logged (its buy-in and
+    // cash-out are the result): they're added to it in allSessions, not made into sessions.
+    if (r.hand.site === "Live") continue;
     const site = r.hand.site || "Other";
     if (!bySite.has(site)) bySite.set(site, []);
     bySite.get(site).push(r);
@@ -267,20 +270,37 @@ function summarizeHandSession(g, luck) {
   };
 }
 
-/** A logged session in the same shape as one from your hands. */
-export function loggedSession(s) {
+/**
+ * A logged session in the same shape as one from your hands. `rows` are the hands you logged in it
+ * in the Live tab (handdata.js rows): the solver's grades of your decisions in them count toward
+ * the session, while its result stays the cash-out against the buy-in.
+ */
+export function loggedSession(s, rows = []) {
   const money = s.cashout - s.buyin;
+  const entries = decisionEntries(rows);
   return {
     ...s, auto: false, end: s.t + s.mins * 60000, label: stakesLabel(s.sb, s.bb, s.cur),
     money: r2(money), netBb: r2(money / s.bb), stakes: [{ key: `${s.venue}|${s.cur}|${s.sb}|${s.bb}`, label: stakesLabel(s.sb, s.bb, s.cur), sb: s.sb, bb: s.bb, cur: s.cur, hands: s.hands, money, netBb: money / s.bb, luckBb: 0 }],
-    rakeMoney: 0, allins: 0, luckBb: 0, luckMoney: 0, graded: 0, mistakes: 0, lossBb: 0, analyzed: 0, entries: [], rows: [], keys: [],
+    rakeMoney: 0, allins: 0, luckBb: 0, luckMoney: 0,
+    graded: entries.length, mistakes: entries.filter((e) => !e.ok).length, lossBb: r2(entries.reduce((t, e) => t + e.loss, 0)),
+    analyzed: rows.filter((r) => r.post).length, entries, rows, keys: rows.map((r) => r.hand.key), logged: rows.length,
   };
 }
 
-/** Every session, the newest first, with your tags and notes on the ones from hand histories. */
-export function allSessions(data, handSess) {
+/**
+ * Every session, the newest first, with your tags and notes on the ones from hand histories.
+ * `rows` (handdata.js rows) are searched for live hands logged in each logged session.
+ */
+export function allSessions(data, handSess, rows = []) {
   const tagged = handSess.map((s) => ({ ...s, tags: data.notes[s.id]?.tags || [], note: data.notes[s.id]?.note || "" }));
-  return [...tagged, ...data.sessions.map(loggedSession)].sort((a, b) => b.t - a.t);
+  const live = new Map();
+  for (const r of rows) {
+    const id = r.hand?.site === "Live" ? r.hand.session : null;
+    if (!id) continue;
+    if (!live.has(id)) live.set(id, []);
+    live.get(id).push(r);
+  }
+  return [...tagged, ...data.sessions.map((s) => loggedSession(s, live.get(s.id) || []))].sort((a, b) => b.t - a.t);
 }
 
 /** Sessions that match the window and filters: {from, to, venue: "all" | "live" | "online", stake: key or "all"}. */

@@ -99,6 +99,22 @@ export async function saveAnalysis(a) {
   await done(tx);
 }
 
+/** Deletes some hands and their analyses (a live hand you're logging again, say). */
+export async function deleteHands(keys) {
+  const db = await openDb();
+  for (const k of keys) {
+    memory.hands.delete(k);
+    memory.analysis.delete(k);
+  }
+  if (!db || !keys.length) return;
+  const tx = db.transaction(["hands", "analysis"], "readwrite");
+  for (const k of keys) {
+    tx.objectStore("hands").delete(k);
+    tx.objectStore("analysis").delete(k);
+  }
+  await done(tx);
+}
+
 /** Deletes every hand and analysis. */
 export async function clearHands() {
   const db = await openDb();
