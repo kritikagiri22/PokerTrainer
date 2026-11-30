@@ -14,6 +14,7 @@ import { initOpponents, refreshOpponents } from "./opponentsview.js";
 import { initPlay } from "./playview.js";
 import { initPlan, refreshPlan } from "./planview.js";
 import { initSheets } from "./cheatsheetview.js";
+import { initRangeBuilder } from "./rangebuilderview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
@@ -29,6 +30,7 @@ const views = {
   simplify: document.getElementById("view-simplify"),
   sheets: document.getElementById("view-sheets"),
   pfsolver: document.getElementById("view-pfsolver"),
+  builder: document.getElementById("view-builder"),
   solver: document.getElementById("view-solver"),
   multiway: document.getElementById("view-multiway"),
   ranges: document.getElementById("view-ranges"),
@@ -117,6 +119,7 @@ async function drill(spec) {
 }
 
 function start(name) {
+  if (name === "builder") return initRangeBuilder(views.builder, { onOpenPreflop: openPreflop, onDrill: drill });
   if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
   if (name === "sheets") return initSheets(views.sheets);
   if (name === "plan") return initPlan(views.plan, { onDrill: drill, onShow: (view) => show(view) });

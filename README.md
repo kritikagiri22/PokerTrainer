@@ -74,6 +74,11 @@ It has three parts:
      3-bets, 4-bets and calls as 13×13 grids, with the EV of every hand and action. Browse the
      bundled charts, or solve your own stack depth, bet sizes and rake with the local server.
      Any heads-up pot it reaches opens in the Postflop solver with both ranges filled in.
+   - **Range builder** has you paint the range you'd play in a preflop spot (any open, any seat
+     facing any open, any opener facing any 3-bet) on the 13×13 grid, by clicking, dragging or
+     typing a range, with mixes. Compare it with the chart: how much of it you play like the
+     solver, the EV it gives up per 100 times you're there, where you play more or less than the
+     solver, and the costliest hands. Your ranges are kept in your browser.
    - **Postflop solver** solves any spot you set up (ranges, board, pot, stacks, bet sizes,
      rake: pick no rake, the charts' rake or the rake measured at each stake in your hands, or
      type one in; a cap of 0 means no cap) on your own machine and lets you browse the whole

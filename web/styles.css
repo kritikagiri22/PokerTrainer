@@ -1010,3 +1010,30 @@ table.report td.heat { text-align: right; background: color-mix(in srgb, var(--a
   .cs-group { break-before: auto; }
   .cs-head, .cs-notes { break-inside: avoid; }
 }
+/* Range builder */
+.builder { display: grid; grid-template-columns: 260px minmax(320px, 1fr) minmax(300px, 420px); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .builder { grid-template-columns: minmax(0, 1fr); } .builder .rb-mine { order: -1; } }
+.rb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.rb-head h3 { margin: 0; }
+.rb-paint { touch-action: none; user-select: none; }
+.rb-paint .cell { cursor: crosshair; }
+.rb-paint .cell.empty { cursor: not-allowed; }
+.rb-brushes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rb-brushes button { width: auto; margin: 0; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; }
+.rb-brushes button.active { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.rb-brushes i, .rb-legend i, table.rb-mix i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+.rb-amounts[hidden] { display: none; }
+.rb-buttons { display: flex; gap: 8px; }
+.rb-buttons button { width: auto; margin: 0; }
+.rb-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 8px 0; }
+.rb-small { max-width: 420px; }
+.rb-small .cell b { font-size: clamp(7px, 0.75vw, 11px); }
+.rb-mistakes { padding-left: 20px; margin: 0; font-size: 13px; display: grid; gap: 6px; }
+.rb-mistakes li { cursor: pointer; }
+.rb-mistakes li.picked, .rb-mistakes li:hover { color: var(--accent); }
+.rb-mistakes li small { display: block; }
+.rb-picked { font-size: 13px; margin: 8px 0; }
+.verdict-chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; color: #fff; margin-left: 6px; vertical-align: 1px; }
+.verdict-chip.good { background: var(--good); }
+.verdict-chip.ok { background: var(--ok); }
+.verdict-chip.bad { background: var(--bad); }
