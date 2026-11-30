@@ -31,8 +31,10 @@ env:
 permissions:
   contents: write
 
+# Each push is its own run, so VMs of a new run start while an earlier run's VMs are still going
+# (give them different spots).
 concurrency:
-  group: gcloud-library
+  group: gcloud-library-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
