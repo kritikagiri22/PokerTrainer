@@ -130,9 +130,10 @@ jobs:
         run: |
           OUT="gs://$PROJECT-pokertrainer-library/runs/$RUN"
           gcloud storage cp -q -r "$OUT/logs" . 2>/dev/null && tail -n 3 logs/*.log || true
-          if gcloud storage ls "$OUT/data/" > /dev/null 2>&1; then
-            gcloud storage rsync -q -r "$OUT/data" data
-          fi
+          SPOTS=$(gcloud storage ls "$OUT/data/" 2>/dev/null | sed 's|/$||; s|.*/||' | tr '\n' ' ')
+          [ -n "$SPOTS" ] && gcloud storage rsync -q -r "$OUT/data" data
           python3 scripts/build_library.py --index-only --library data
-          scripts/push_library.sh data "Solve on Google Cloud ($RUN)" .
+          # Only this run's spots, the index and the reports: a retry in push_library.sh starts from
+          # the newest tip, and pushing everything would put back older copies of other machines' files.
+          scripts/push_library.sh data "Solve on Google Cloud ($RUN)" $SPOTS index.json '*/reports.json'
           gcloud storage rm -q -r "$OUT"
