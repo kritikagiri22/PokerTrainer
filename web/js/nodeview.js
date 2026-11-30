@@ -3,7 +3,7 @@
 
 import { cardsHtml } from "./cards.js";
 import { nodeHands, classSummary, actionText, actionColor } from "./data.js";
-import { renderGrid, liveCombos } from "./grid.js";
+import { renderGrid, liveCombos, cellHint } from "./grid.js";
 
 // Red (low) to green (high) for the EV and equity heatmaps.
 const heat = (x) => `hsl(${Math.round(Math.max(0, Math.min(1, x)) * 130)} 60% 48%)`;
@@ -92,7 +92,7 @@ function showDetail(el, node, c, cls, view, cmp) {
   if (!c) {
     el.innerHTML = cls
       ? `<h3>${cls}</h3><p class="hint">Not in this range at this point.</p>`
-      : `<h3>Hand detail</h3><p class="hint">Hover a cell to see each combo's strategy and EV. Click to pin it.</p>`;
+      : `<h3>Hand detail</h3><p class="hint">${cellHint("each combo's strategy and EV")}</p>`;
     return;
   }
   const head = node.actions.map((a) => `<th><i style="background:${actionColor(a, node.actions)}"></i>${actionText(a)}</th>`).join("");

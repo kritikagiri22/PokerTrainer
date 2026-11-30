@@ -98,6 +98,25 @@ Any static file server works (the page fetches `data/`, so opening `index.html` 
 disk won't). You can also publish the `web/` folder with GitHub Pages. Study needs the local
 server only to play turns and rivers hand by hand; the flops and the turn reports are static.
 
+### On your phone
+
+The app works on a phone: the tabs are one row you swipe, wide tables scroll inside their
+panel, the Drill's **Next hand** button stays at the bottom of the screen once you've
+answered, and grids say "tap" instead of "hover". To open it on your phone, serve `web/` on
+your home network and open your computer's address from the phone:
+
+```sh
+cd web
+python3 -m http.server 8000 --bind 0.0.0.0
+# on the phone: http://<your computer's local IP>:8000
+```
+
+Or publish `web/` with GitHub Pages. Everything that doesn't solve works this way: the Drill's
+preflop and flop library spots, your imported hands and their review, Progress, Bankroll and
+the Ranges tab. pt-server only listens on 127.0.0.1, so the solver tabs and solving your hands
+after the flop stay on the computer it runs on. Your hands, drill history and bankroll are kept
+in each browser, so the phone has its own.
+
 The web app's tests run with Node 22 or later, from the repo root:
 
 ```sh

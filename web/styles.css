@@ -848,3 +848,29 @@ table.op-stattable tr.high b, table.op-stattable tr.low b { color: var(--accent)
   table.op-stattable th:nth-child(3), table.op-stattable td:nth-child(3) { display: none; }
   table.op-stattable td { white-space: normal; }
 }
+
+/* A table wider than its panel scrolls inside it (app.js marks them). */
+table.too-wide { display: block; max-width: 100%; overflow-x: auto; }
+
+/* Phones and tablets: one scrolling row of tabs, tables that scroll inside their panel, the
+   Drill's next button always in reach, and no keyboard hints on touch screens. */
+@media (max-width: 700px) {
+  header { flex-wrap: nowrap; gap: 12px; padding: 8px 0 8px 12px; position: sticky; top: 0; z-index: 30; }
+  header h1 { font-size: 15px; flex: none; }
+  header nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-right: 12px;
+    mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
+  header nav::-webkit-scrollbar { display: none; }
+  header nav button { flex: none; padding: 8px 10px; }
+  main { padding: 10px; }
+  .panel { padding: 12px; }
+  /* The Drill: the next-hand button floats at the bottom once you've answered. */
+  #view-drill { padding-bottom: 76px; }
+  #view-drill #dr-next { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 25; padding: 12px 22px; font-size: 15px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); border-radius: 24px; }
+  #view-drill .next { min-height: 0; }
+  button.primary, button.secondary, select, .tabs button { min-height: 36px; }
+  input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  kbd, .keys-hint { display: none !important; }
+}

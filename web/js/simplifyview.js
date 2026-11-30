@@ -5,7 +5,7 @@
 import { cardsHtml, handClass } from "./cards.js";
 import { loadIndex, loadSolution, nodeHands, rangeFrequencies, actionColor } from "./data.js";
 import { spotOptions } from "./spotlist.js";
-import { renderGrid, liveCombos } from "./grid.js";
+import { renderGrid, liveCombos, cellHint } from "./grid.js";
 import * as S from "./simplify.js";
 
 const SETTINGS_KEY = "pokertrainer.simplify.v1";
@@ -296,7 +296,7 @@ function showHand(el, cls, c, level, actions) {
   if (!c) {
     el.innerHTML = cls
       ? `<h3>${esc(cls)}</h3><p class="hint">Not in this range at this point.</p>`
-      : `<h3>Hand detail</h3><p class="hint">Hover a cell to see each combo's hand type, the solver's play and the simple rule. Click to pin it.</p>`;
+      : `<h3>Hand detail</h3><p class="hint">${cellHint("each combo's hand type, the solver's play and the simple rule")}</p>`;
     return;
   }
   const mixCell = (mix) => `${freqBar(mix, actions, "slim")}<small>${mix.map((x, i) => (x >= 0.005 ? `${esc(S.phraseAction(actions[i]))} ${pct(x)}` : "")).filter(Boolean).join(" · ")}</small>`;

@@ -30,6 +30,8 @@ const started = {};
 function show(name, { refresh = true } = {}) {
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
   document.querySelectorAll("header nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  // On a phone the tabs are one scrolling row: keep the open one in sight.
+  document.querySelector("header nav button.active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   try {
     localStorage.setItem("pokertrainer.view", name);
   } catch {}
@@ -123,6 +125,26 @@ function start(name) {
 addProgressPanel(handsProgressPanel({ onOpen: () => show("hands"), refresh: refreshProgress }));
 
 document.querySelectorAll("header nav button").forEach((b) => (b.onclick = () => show(b.dataset.view)));
+
+// Tables wider than their panel (on a phone, mostly) scroll sideways inside it instead of
+// pushing the page wider or being cut off.
+let fitQueued = false;
+function fitTables() {
+  fitQueued = false;
+  for (const t of document.querySelectorAll("main table")) {
+    if (!t.offsetParent) continue;
+    t.classList.remove("too-wide");
+    const room = t.parentElement.clientWidth;
+    if (room && t.scrollWidth > room + 1) t.classList.add("too-wide");
+  }
+}
+const queueFit = () => {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(fitTables);
+};
+new MutationObserver(queueFit).observe(document.querySelector("main"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+addEventListener("resize", queueFit);
 
 let initial = "drill";
 try {

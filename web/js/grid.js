@@ -60,3 +60,11 @@ export function liveCombos(cls, board) {
 }
 
 export { RANKS };
+
+/** Whether the screen is touch only (no hovering), as on a phone. */
+export const touchOnly = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
+
+/** "Hover a cell to see …. Click to pin it." or, on a touch screen, "Tap a cell to see …." */
+export function cellHint(what) {
+  return touchOnly() ? `Tap a cell to see ${what}.` : `Hover a cell to see ${what}. Click to pin it.`;
+}

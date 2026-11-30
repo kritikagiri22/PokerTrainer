@@ -2265,7 +2265,7 @@ function renderSide() {
         <span>${cardsHtml(h.combo, "tiny")}${h.board ? ` on ${cardsHtml(h.board, "tiny")}` : ""}</span>
         <span class="meta">${esc(h.title)}</span>
         <span>${esc(h.chose)} · ${h.grade}${h.loss >= 0.005 ? `, −${h.loss.toFixed(2)}bb` : ""}</span></li>`).join("")}</ol>`
-    : `<p class="hint">Your answers show up here. Keys 1 to 9 pick an action, Space deals the next hand.</p>`;
+    : `<p class="hint">Your answers show up here.<span class="keys-hint"> Keys 1 to 9 pick an action, Space deals the next hand.</span></p>`;
 }
 
 /** Sets up the drill for one situation from the leak report. */

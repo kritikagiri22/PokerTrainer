@@ -3,7 +3,7 @@
 // Step through the hand seat by seat; the 13×13 grid shows how every hand class plays, and
 // every flop the hand can reach shows the ranges, ready to open in the postflop Solver.
 
-import { renderGrid } from "./grid.js";
+import { renderGrid, cellHint } from "./grid.js";
 import {
   SEATS, CLASS_INDEX, COMBOS, walk, classFreqs, classEvs, actionFrequencies, actionColor, rangeCombos, rangeString, lineText,
   configSummary, lineTo, chartChecks,
@@ -420,7 +420,7 @@ function renderDetail(root) {
   const { node, reach } = state.at;
   const cls = state.focus;
   if (!cls) {
-    el.innerHTML = `<h3>Hand detail</h3><p class="hint">Hover a cell to see how often each action is taken and what it's worth. Click to pin it.</p>`;
+    el.innerHTML = `<h3>Hand detail</h3><p class="hint">${cellHint("how often each action is taken and what it's worth")}</p>`;
     return;
   }
   const c = CLASS_INDEX.get(cls);
