@@ -23,6 +23,7 @@ build: every spot, each machine on one depth, machines per depth by how often it
 """
 
 import argparse
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -95,6 +96,13 @@ def main():
     if args.spots_dir:
         bl.SPOTS_DIR = args.spots_dir.resolve()
     run = json.loads(args.run.read_text())
+    # "paused_until": "2026-12-03" skips a run file until that day (UTC), e.g. the nightly build
+    # while a long run elsewhere (Google Cloud, a laptop) is solving the same spots.
+    paused = run.get("paused_until")
+    if paused and datetime.datetime.now(datetime.timezone.utc).date().isoformat() < paused:
+        print(f"paused until {paused}", file=sys.stderr)
+        print("[]")
+        return
     shards = plan_by_depth(run) if run.get("depth_mix") else plan(run, bl.read_order())
     for s in shards:
         print(f"shard {s['shard']}: about {s['estimate_h']} h, {s['spots']}", file=sys.stderr)
