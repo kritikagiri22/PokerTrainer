@@ -247,6 +247,35 @@ function forget(id) {
   data.mistakes = data.mistakes.filter((m) => m.id !== id);
 }
 
+/**
+ * Records a decision made in another tab (the Play tab), in the same store as the Drill's: the
+ * log entry the Progress tab reads (progress.js), and when it was a mistake, `key` (the Drill's
+ * key of the same decision, whose `src` is the source that can deal it again) goes into Review
+ * mistakes. Returns the review schedule ({step: "saved", due, box}) or null.
+ */
+export function recordDecision(entry, key = null, correct = true) {
+  data.log.push(entry);
+  data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
+  let schedule = null;
+  if (key && !correct) {
+    forget(key.id);
+    const m = R.fresh(key, entry.t || Date.now());
+    data.mistakes.unshift(m);
+    schedule = { step: "saved", due: m.due, box: 0 };
+    const mine = data.mistakes.filter((x) => x.src === key.src);
+    if (mine.length > MISTAKES_PER_SOURCE) {
+      const drop = new Set(mine.slice(MISTAKES_PER_SOURCE).map((x) => x.id));
+      data.mistakes = data.mistakes.filter((x) => !drop.has(x.id));
+    }
+  }
+  saveStore();
+  if (ui.ready) {
+    renderSide();
+    renderMistakeCount();
+  }
+  return schedule;
+}
+
 // ---- Entry points ------------------------------------------------------------------------
 
 export async function initDrill(root, hooks = {}) {

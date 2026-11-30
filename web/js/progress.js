@@ -11,7 +11,7 @@
 
 export const STORE = "pokertrainer.drill.v1";
 export const GRADES = ["Correct", "Small mistake", "Mistake", "Blunder"];
-export const SOURCES = [["preflop", "Preflop drills"], ["flops", "Flop drills"], ["live", "Your solve"], ["hands", "Your hands"]];
+export const SOURCES = [["preflop", "Preflop drills"], ["flops", "Flop drills"], ["live", "Your solve"], ["hands", "Your hands"], ["play", "Played hands"]];
 export const SOURCE_NAME = Object.fromEntries(SOURCES);
 export const PF_CATS = [
   ["open", "Opens"],

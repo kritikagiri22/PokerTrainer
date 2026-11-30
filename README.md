@@ -17,6 +17,11 @@ It has three parts:
      decision by the EV it loses against the solution. It can play whole hands against your own
      solve, shows which situations cost you the most, and replays the hands you got wrong (see
      [Drill](#drill)).
+   - **Play** deals you whole 6-max hands against the solver, from the first preflop decision
+     to the river, and grades every decision you make as you go. The other seats play a preflop
+     chart, the flop is played from the solution library, and the turn and river are solved on
+     the local server. The player left in the pot can play GTO or like a player type such as a
+     calling station or a nit (see [Play](#play)).
    - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
      or week, the situations that cost you the most and whether each one is getting better,
      your grades, streets, seats and sessions (see [Progress](#progress)).
@@ -192,6 +197,48 @@ your decisions, street by street. Keys 1 to 9 pick an action and Space goes on.
 If you take an action the solver never takes with your hand, it has no strategy for your hand
 after it, so a whole hand goes on as if you'd made the solver's play (the hand log shows
 both). A fold always ends the hand. Stats and saved mistakes are kept in your browser.
+
+## Play
+
+The **Play** tab deals you whole hands at a 6-max table, one after another, and grades every
+decision you make against the solver as the hand goes on.
+
+- **Before the flop** every seat plays a bundled preflop chart (100bb, or 50bb and 200bb with
+  rake): each other seat picks its action at the chart's frequencies for its range, with the
+  combos your cards block taken out. Your decisions are graded against the chart's EVs. Your seat
+  can move round like the button, or stay in one seat.
+- **On the flop** a heads-up pot is played on the solution library's spot for that line (same
+  seats, pot and stacks): the flop is dealt by how much of all flops each solved flop stands
+  for, in random suits, and the other player is dealt a hand from their range there and plays
+  the solver's strategy for it. With the 100bb chart, the library has a spot for about 99% of
+  the heads-up flops you'll see.
+- **On the turn and the river** the local server solves the turn and river from the ranges the
+  flop line leaves (well under a second; see [Run it](#run-it)). Without the server, a hand that
+  reaches the turn is run out with no more betting.
+- **Pots the library has no spot for** (three-way pots, all-in before the flop, rare lines) are
+  run out with no more betting, and the hand says why.
+- **Opponents.** The player left in the pot after the flop can play GTO or like a player type
+  (calling station, nit, maniac, and more; see [Player types](#player-types)). On the flop the
+  library's strategy is moved toward the type the way the Postflop solver's player types are;
+  on the turn and river the server solves the best play against the type, and your decisions
+  there are graded against it (with GTO's mix shown beside it). Flop decisions against a type
+  are graded against GTO, since a live flop solve takes half a minute.
+- **Grades.** Show the grade after every decision, only after a mistake, or at the end of the
+  hand. Each grade has the solver's frequencies and EVs and the review coach's reasons. At the
+  end of the hand there's a summary of your decisions and the EV each one lost, and the coach
+  goes through them one by one.
+- **Where the decisions go.** Every graded decision goes into the Drill's log, so the Progress
+  tab and the Drill's leak report count them (as "Played hands"), and against GTO your mistakes
+  go into the Drill's **Review mistakes**.
+- **Numbers.** Hands, bb won (luck plays a big part), the EV your decisions gave up per 100
+  hands (the number to bring down) and your share of correct decisions: this session, all
+  time and against each player type.
+- **Fast fold.** By default, a hand the chart always folds at your first decision is folded for
+  you, and the next one is dealt.
+
+If you pick an action the solver never takes with your hand, the hand goes on as if you'd made
+the solver's play (the hand log shows both), since the solver has no strategy for your hand
+after it. Keys 1 to 9 pick an action and Space goes on.
 
 ## Progress
 
@@ -826,7 +873,7 @@ Then run the build script with `--spots <your id>`.
 | `GET /api/status` | | state, iteration, exploitability, time, memory, the finished solutions, the saved locks and the player type; while a type is set up before a solve, `phase` is `"profile"` and `phase_progress` goes from 0 to 1 |
 | `POST /api/stop` | | stops early and keeps the current strategy |
 | `POST /api/node` | `{history, solution}` | the node after `history`: a decision (strategy, EV and equity per combo, and the same decision in the other solution), a chance node (a summary for every card that can come), or terminal |
-| `POST /api/subgame` | `{spot, board, accuracy, max_iters}`; a board of 4 or 5 cards | solves a turn or river spot while the request waits (the Study tab sends the ranges a library flop line leaves, combo by combo) and returns its `key`; the last 8 are kept |
+| `POST /api/subgame` | `{spot, board, accuracy, max_iters, profile}`; a board of 4 or 5 cards; `profile` (optional) is `{player, profile}` as `/api/profile` | solves a turn or river spot while the request waits (the Study tab sends the ranges a library flop line leaves, combo by combo) and returns its `key`; the last 8 are kept. With a `profile`, that player plays the type and the solve is the best play against it, with GTO kept beside it (`compare` on its nodes), as the Play tab uses |
 | `POST /api/subgame/node` | `{key, history}` | a node of that solve, like `/api/node` |
 | `POST /api/coach` | `{history, solution}` | what the review coach needs at the decision after `history`: the decision as `/api/node` gives it, the other player's range there with each hand's equity (`other`), and how they answer each action (`answers`): their strategy per combo, each of your hands' equity against the ones that call, and `unsettled`, how much their hands lose on average against their own best play, as a share of the pot |
 | `POST /api/lock/preview` | `{history, solution, targets, hands, order}` | the strategy per combo a lock would set, and the frequencies before and after |

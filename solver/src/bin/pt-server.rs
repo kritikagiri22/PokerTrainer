@@ -31,10 +31,13 @@
 //!   GET  /api/multiway/status   its progress
 //!   POST /api/multiway/stop     stop early and keep the current strategy
 //!   POST /api/multiway/node     {history}  describe the node after `history`
-//!   POST /api/subgame       {spot, board, accuracy, max_iters}  solve a turn or river spot (a
-//!                           board of 4 or 5 cards) while the request waits; the Study tab sends
-//!                           the library's ranges at the end of a flop line. Returns its `key`.
-//!   POST /api/subgame/node  {key, history}  describe a node of that solve, like /api/node
+//!   POST /api/subgame       {spot, board, accuracy, max_iters, profile}  solve a turn or river
+//!                           spot (a board of 4 or 5 cards) while the request waits; the Study tab
+//!                           sends the library's ranges at the end of a flop line. Returns its
+//!                           `key`. With `profile` ({player, profile}, as /api/profile) one player
+//!                           plays the player type and the solve is the best play against it
+//!   POST /api/subgame/node  {key, history}  describe a node of that solve, like /api/node (with
+//!                           a player type, `compare` has the same decision solved without it)
 //!
 //! `history` lists action indexes for decision nodes and card ids (0-51) for chance nodes,
 //! the same as postflop-solver's `apply_history`. `solution` is "gto" (the last solve without
@@ -110,6 +113,18 @@ struct SubgameRequest {
     accuracy: f32,
     #[serde(default = "default_subgame_iters")]
     max_iters: u32,
+    /// Play one player as a player type: the subgame is solved without locks first, the type is
+    /// built from that solve, and the answer is the best play against the type.
+    #[serde(default)]
+    profile: Option<ProfileRequest>,
+}
+
+/// A solved turn or river spot. With a player type, `solved` is the solve against the type and
+/// `gto` the solve without locks it was built from, for comparing decisions.
+struct Subgame {
+    key: String,
+    solved: Solved,
+    gto: Option<Solved>,
 }
 
 fn default_subgame_accuracy() -> f32 {
@@ -480,7 +495,7 @@ struct App {
     preflop: PreflopService,
     multiway: MultiwayService,
     /// Solved subgames, the most recently used last.
-    subgames: Vec<Solved>,
+    subgames: Vec<Subgame>,
 }
 
 type ApiResult = Result<Value, (u16, String)>;
@@ -601,6 +616,41 @@ fn describe_node(solved: &mut Solved, other: Option<(&mut Solved, &str)>, soluti
         }
     }
     Ok(node)
+}
+
+/// Solves a subgame whose memory is allocated (and locked, for a player type) to the request's
+/// accuracy, and keeps it with its numbers.
+fn solve_subgame(mut game: PostFlopGame, starting_pot: i32, req: &SubgameRequest, key: String, memory_gb: f64, profile: Value) -> Solved {
+    let target = starting_pot as f32 * req.accuracy / 100.0;
+    let mut iterations = 0;
+    let mut expl = f32::INFINITY;
+    while iterations < req.max_iters.max(1) {
+        solve_step(&game, iterations);
+        iterations += 1;
+        if iterations % CHECK_EVERY == 0 || iterations == req.max_iters {
+            expl = compute_exploitability(&game);
+            if expl <= target {
+                break;
+            }
+        }
+    }
+    if iterations % CHECK_EVERY != 0 && iterations != req.max_iters {
+        expl = compute_exploitability(&game);
+    }
+    finalize(&mut game);
+    let root_ev = root_ev(&mut game);
+    Solved {
+        game,
+        starting_pot,
+        board: req.board.clone(),
+        key,
+        memory_gb,
+        root_ev,
+        exploitability_pct: expl as f64 / starting_pot as f64 * 100.0,
+        iterations,
+        locks_version: 0,
+        profile,
+    }
 }
 
 /// Who acted at each step of a history: "oop", "ip", or null where a card was dealt.
@@ -864,62 +914,75 @@ impl App {
     }
 
     /// Solves a turn or river spot while the request waits, or finds it among the last ones.
+    /// With a player type it solves twice: without locks, then against the type built from that.
     fn subgame(&mut self, body: &str) -> ApiResult {
-        let req: SubgameRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
+        let mut req: SubgameRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
         if req.board.len() != 8 && req.board.len() != 10 {
             return Err(bad("A subgame starts on the turn or the river: the board needs 4 or 5 cards."));
         }
-        let key = tree_key(&req.spot, &req.board);
+        let typed = match req.profile.take() {
+            Some(p) => {
+                let player = match p.player.as_str() {
+                    "oop" => 0,
+                    "ip" => 1,
+                    other => return Err(bad(format!("player must be \"oop\" or \"ip\", not {other:?}"))),
+                };
+                Some(ProfileLock { player, profile: p.profile.checked().map_err(bad)? })
+            }
+            None => None,
+        };
+        let tree = tree_key(&req.spot, &req.board);
+        let key = match &typed {
+            Some(t) => format!("{tree}|{}", t.json()),
+            None => tree.clone(),
+        };
         if let Some(i) = self.subgames.iter().position(|s| s.key == key) {
-            let solved = self.subgames.remove(i);
-            let v = json!({ "key": key, "cached": true, "seconds": 0.0, "summary": solved.summary() });
-            self.subgames.push(solved);
+            let sub = self.subgames.remove(i);
+            let v = json!({ "key": key, "cached": true, "seconds": 0.0, "summary": sub.solved.summary(), "profile": sub.solved.profile });
+            self.subgames.push(sub);
             return Ok(v);
         }
         let (mut game, starting_pot) = build_game(&req.spot, &req.board).map_err(bad)?;
         let memory_gb = game.memory_usage().1 as f64 / 1e9;
+        // A player type needs the solve without locks, the solve against the type and its locks.
+        let need = if typed.is_some() { memory_gb * (2.0 + PROFILE_MEMORY) } else { memory_gb };
         let limit = SUBGAME_MAX_GB.min(self.max_memory_gb);
-        if memory_gb > limit {
+        if need > limit {
             return Err(bad(format!(
-                "This {} tree needs {memory_gb:.1} GB, over the {limit:.1} GB a quick solve may use. \
+                "This {} tree needs {need:.1} GB, over the {limit:.1} GB a quick solve may use. \
                  Open it in the Postflop solver instead.",
                 if req.board.len() == 8 { "turn" } else { "river" }
             )));
         }
         let t0 = Instant::now();
         game.allocate_memory(true);
-        let target = starting_pot as f32 * req.accuracy / 100.0;
-        let mut iterations = 0;
-        let mut expl = f32::INFINITY;
-        while iterations < req.max_iters.max(1) {
-            solve_step(&game, iterations);
-            iterations += 1;
-            if iterations % CHECK_EVERY == 0 || iterations == req.max_iters {
-                expl = compute_exploitability(&game);
-                if expl <= target {
-                    break;
+        let gto = solve_subgame(game, starting_pot, &req, tree.clone(), memory_gb, Value::Null);
+        let sub = match typed {
+            None => Subgame { key: key.clone(), solved: gto, gto: None },
+            Some(t) => {
+                let mut gto = gto;
+                let (mut game, _) = build_game(&req.spot, &req.board).map_err(bad)?;
+                game.allocate_memory(true);
+                let mut builder = profile::Builder::new(t.profile.clone(), t.player);
+                while !builder.done() {
+                    builder.step(&mut gto.game, &mut game, PROFILE_CHUNK).map_err(|e| bad(format!("Couldn't set up the player type: {e}")))?;
                 }
+                game.back_to_root();
+                let mut summary = t.json();
+                summary["nodes"] = json!(builder.locked);
+                let mem = memory_gb + builder.bytes as f64 / 1e9;
+                let solved = solve_subgame(game, starting_pot, &req, tree.clone(), mem, summary);
+                Subgame { key: key.clone(), solved, gto: Some(gto) }
             }
-        }
-        if iterations % CHECK_EVERY != 0 && iterations != req.max_iters {
-            expl = compute_exploitability(&game);
-        }
-        finalize(&mut game);
-        let root_ev = root_ev(&mut game);
-        let solved = Solved {
-            game,
-            starting_pot,
-            board: req.board.clone(),
-            key: key.clone(),
-            memory_gb,
-            root_ev,
-            exploitability_pct: expl as f64 / starting_pot as f64 * 100.0,
-            iterations,
-            locks_version: 0,
-            profile: Value::Null,
         };
-        let v = json!({ "key": key, "cached": false, "seconds": round(t0.elapsed().as_secs_f64(), 2), "summary": solved.summary() });
-        self.subgames.push(solved);
+        let v = json!({
+            "key": key,
+            "cached": false,
+            "seconds": round(t0.elapsed().as_secs_f64(), 2),
+            "summary": sub.solved.summary(),
+            "profile": sub.solved.profile,
+        });
+        self.subgames.push(sub);
         if self.subgames.len() > SUBGAME_CACHE {
             self.subgames.remove(0);
         }
@@ -928,12 +991,12 @@ impl App {
 
     fn subgame_node(&mut self, body: &str) -> ApiResult {
         let req: SubgameNodeRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
-        let solved = self
+        let Subgame { solved, gto, .. } = self
             .subgames
             .iter_mut()
             .find(|s| s.key == req.key)
             .ok_or((409, "That turn solve isn't kept any more: solve it again.".to_string()))?;
-        describe_node(solved, None, "subgame", &req.history)
+        describe_node(solved, gto.as_mut().map(|g| (g, "gto")), "subgame", &req.history)
     }
 
     /// A decision with what the review coach explains it from: the other player's range there and
