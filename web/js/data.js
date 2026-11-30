@@ -1,25 +1,66 @@
 // Loads the solution library from web/data/library/ (scripts/build_library.py) and turns each
 // solved flop into a navigable tree. Flops are stored once per set of flops that are the same up
 // to suits; any flop you ask for is read from its canonical form with the suits renamed back.
+//
+// The library also lives on the repo's library-data branch, which GitHub's runners grow
+// (.github/workflows/library.yml). Both indexes are read and merged: for each spot, whichever
+// copy has more solved flops is used, and its files are fetched from where that copy lives.
+// Without a connection the local library works on its own.
 
 import { handClass } from "./cards.js";
 import { canonicalFlop, invertMap, renameSuits, orderCombo, nearestFlop } from "./flops.js";
 
 const LIBRARY = "data/library";
+export const HOSTED_LIBRARY = "https://raw.githubusercontent.com/poshakpathak/pokertrainer/library-data";
 let indexPromise;
 const solutionCache = new Map();
+const spotBase = new Map(); // spot id -> where its files are
+
+const readIndex = (base) =>
+  fetch(`${base}/index.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+
+/**
+ * Two library indexes as one: every spot of either, each from the copy with more solved flops
+ * (the local one on a tie). Each spot gets `base`, the folder or URL its files are read from.
+ */
+export function mergeIndexes(local, hosted, hostedBase = HOSTED_LIBRARY) {
+  if (!hosted?.spots) return local;
+  if (!local?.spots) {
+    for (const spot of hosted.spots) spot.base = hostedBase;
+    return hosted;
+  }
+  const byId = new Map(local.spots.map((s) => [s.id, s]));
+  for (const spot of hosted.spots) {
+    const mine = byId.get(spot.id);
+    if (!mine || spot.flops.length > mine.flops.length) byId.set(spot.id, { ...spot, base: hostedBase });
+  }
+  return { ...local, spots: [...byId.values()] };
+}
 
 export function loadIndex() {
-  indexPromise ??= fetch(`${LIBRARY}/index.json`)
-    .then((r) => {
-      if (!r.ok) throw new Error("data/library/index.json not found. Run scripts/build_library.py first.");
-      return r.json();
+  indexPromise ??= Promise.all([readIndex(LIBRARY), readIndex(HOSTED_LIBRARY)])
+    .then(([local, hosted]) => {
+      const index = mergeIndexes(local, hosted);
+      if (!index) throw new Error("data/library/index.json not found. Run scripts/build_library.py first.");
+      return index;
     })
     .then((index) => {
-      for (const spot of index.spots) spot.solved = new Set(spot.flops.map((f) => f.flop));
+      for (const spot of index.spots) {
+        spot.base ??= LIBRARY;
+        spotBase.set(spot.id, spot.base);
+        spot.solved = new Set(spot.flops.map((f) => f.flop));
+      }
       return index;
     });
   return indexPromise;
+}
+
+/** Where a spot's files are: the local library unless the hosted copy has more of it. */
+async function baseOf(spotId) {
+  if (!spotBase.has(spotId)) await loadIndex().catch(() => null);
+  return spotBase.get(spotId) || LIBRARY;
 }
 
 /**
@@ -66,7 +107,7 @@ export function loadSolution(spotId, flop) {
 const reportCache = new Map();
 export function loadReports(spotId) {
   if (!reportCache.has(spotId)) {
-    reportCache.set(spotId, fetch(`${LIBRARY}/${spotId}/reports.json`).then((r) => {
+    reportCache.set(spotId, baseOf(spotId).then((base) => fetch(`${base}/${spotId}/reports.json`)).then((r) => {
       if (!r.ok) throw new Error(`No reports for ${spotId} yet.`);
       return r.json();
     }));
@@ -75,7 +116,7 @@ export function loadReports(spotId) {
 }
 
 async function loadPacked(spotId, canon) {
-  const r = await fetch(`${LIBRARY}/${spotId}/${canon}.bin`);
+  const r = await fetch(`${await baseOf(spotId)}/${spotId}/${canon}.bin`);
   if (!r.ok) throw new Error(`Missing solution ${spotId}/${canon}`);
   const packed = await r.arrayBuffer();
   const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));

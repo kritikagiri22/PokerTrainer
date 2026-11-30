@@ -1,0 +1,43 @@
+{
+  "id": "hj_vs_btn_4bp",
+  "name": "HJ vs BTN, 4-bet pot",
+  "description": "HJ raises to 2.5bb, BTN 3-bets to 7.5bb, HJ 4-bets to 18.75bb, BTN calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "HJ",
+  "ip": "BTN",
+  "aggressor": "HJ",
+  "pot_type": "4bp",
+  "family": "hj_vs_btn_4bp",
+  "depth_bb": 100.0,
+  "spr": 2.08,
+  "bet_band": "low",
+  "line": "HJ raises to 2.5bb, BTN 3-bets to 7.5bb, HJ 4-bets to 18.75bb, BTN calls",
+  "chart": "100bb, no rake",
+  "share": 0.00356,
+  "pot_bb": 39.0,
+  "stack_bb": 81.25,
+  "ranges": {
+    "oop": "AA,AKs,AQs:0.054,AJs:0.18,ATs:0.23,A9s:0.955,A8s:0.004,A5s:0.326,AKo:0.108,KK:0.117,KJs:0.842,AQo,QQ,JJ:0.976",
+    "ip": "AQs:0.912,A8s:0.002,A7s:0.111,A5s:0.612,A4s:0.981,A3s,A2s:0.999,AKo:0.385,KJs:0.999,KTs,AQo,QQ:0.799,JJ:0.995,JTs:0.001,TT:0.809,99:0.947,88:0.002"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

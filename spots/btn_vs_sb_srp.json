@@ -1,0 +1,43 @@
+{
+  "id": "btn_vs_sb_srp",
+  "name": "BTN vs SB, single-raised pot",
+  "description": "BTN raises to 2.5bb, SB calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "srp",
+  "family": "btn_vs_sb_srp",
+  "depth_bb": 100.0,
+  "spr": 16.25,
+  "bet_band": "high",
+  "line": "BTN raises to 2.5bb, SB calls",
+  "chart": "100bb, no rake",
+  "share": 0.00872,
+  "pot_bb": 6.0,
+  "stack_bb": 97.5,
+  "ranges": {
+    "oop": "AJs:0.001,ATs:0.538,A9s:0.999,A8s:0.989,A7s:0.812,A6s:0.996,KQs:0.172,KJs:0.154,KTs:0.025,K9s:0.014,K8s:0.001,AQo:0.093,KQo:0.001,QJs:0.243,QTs:0.016,Q9s:0.001,KJo:0.854,JJ:0.015,JTs:0.002,J9s:0.001,ATo:0.209,TT:0.03,T9s:0.264,99:0.107,88:0.004,55:0.011,44,33,22",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.996,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s:0.999,J5s:0.999,J4s:0.003,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s:0.997,A9o,K9o,Q9o,J9o,T9o:0.999,99,98s,97s,96s:0.005,A8o,K8o:0.991,88,87s,86s:0.043,A7o,77,76s,75s:0.001,A6o,66,65s:0.055,A5o,55,A4o,44,A3o,33,A2o:0.554,22"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

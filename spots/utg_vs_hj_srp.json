@@ -1,0 +1,43 @@
+{
+  "id": "utg_vs_hj_srp",
+  "name": "UTG vs HJ, single-raised pot",
+  "description": "UTG raises to 2.5bb, HJ calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "UTG",
+  "ip": "HJ",
+  "aggressor": "UTG",
+  "pot_type": "srp",
+  "family": "utg_vs_hj_srp",
+  "depth_bb": 100.0,
+  "spr": 15.0,
+  "bet_band": "high",
+  "line": "UTG raises to 2.5bb, HJ calls",
+  "chart": "100bb, no rake",
+  "share": 0.00691,
+  "pot_bb": 6.5,
+  "stack_bb": 97.5,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s:0.191,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s,AJo,KJo,JJ,JTs,ATo,KTo:0.754,TT,T9s:0.001,99,88,77,66:0.978",
+    "ip": "AQs:0.748,AJs:0.723,ATs:0.884,AKo:0.001,KK:0.082,JJ:0.211,TT:0.003,99:0.919,88,77:0.909,66:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

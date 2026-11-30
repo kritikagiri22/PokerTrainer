@@ -1,0 +1,43 @@
+{
+  "id": "utg_vs_bb_4bp",
+  "name": "UTG vs BB, 4-bet pot",
+  "description": "UTG raises to 2.5bb, BB 3-bets to 10bb, UTG 4-bets to 22bb, BB calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "UTG",
+  "aggressor": "UTG",
+  "pot_type": "4bp",
+  "family": "utg_vs_bb_4bp",
+  "depth_bb": 100.0,
+  "spr": 1.75,
+  "bet_band": "low",
+  "line": "UTG raises to 2.5bb, BB 3-bets to 10bb, UTG 4-bets to 22bb, BB calls",
+  "chart": "100bb, no rake",
+  "share": 0.00085,
+  "pot_bb": 44.5,
+  "stack_bb": 78.0,
+  "ranges": {
+    "oop": "AKs,AKo:0.51,KK:0.672,QQ,JJ,TT:0.932",
+    "ip": "AA,AKs:0.996,AJs:0.002,A5s:0.495,A4s:0.622,A3s:0.191,AKo:0.196,KK:0.02,KQs:0.306,AQo:0.321,QQ:0.208"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}
