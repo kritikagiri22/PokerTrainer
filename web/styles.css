@@ -874,3 +874,21 @@ table.too-wide { display: block; max-width: 100%; overflow-x: auto; }
 @media (hover: none) and (pointer: coarse) {
   kbd, .keys-hint { display: none !important; }
 }
+
+/* Play: whole hands against the solver */
+.trainer.play { grid-template-columns: 260px minmax(320px, 1fr) 320px; }
+#pl-table { text-align: center; }
+#pl-table.waiting > * { opacity: 0.45; pointer-events: none; transition: opacity 0.15s; }
+#pl-table .verdict, #pl-table table.combos, #pl-table .coach, #pl-table #pl-result > p { text-align: left; }
+#pl-result { margin-top: 14px; }
+#pl-result p.schedule, #pl-table p.schedule { margin: 6px 0 10px; font-size: 13px; color: var(--muted); }
+.pl-ending { font-size: 15px; font-weight: 600; margin: 10px 0; }
+.pl-ending.won, .play b.pos { color: var(--good); }
+.pl-ending.lost, .play b.neg { color: var(--bad); }
+.pl-folded { margin: 0 0 6px; }
+.pl-decisions { margin: 10px auto; max-width: 560px; }
+.pl-hands li { cursor: pointer; }
+.pl-hands li:hover { background: var(--bg); }
+.pl-noserver { margin-top: 10px; }
+#pl-settings label { display: block; }
+@media (max-width: 1100px) { .trainer.play { grid-template-columns: 1fr; } }

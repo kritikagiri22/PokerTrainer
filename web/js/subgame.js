@@ -74,21 +74,25 @@ export function turnSpot(spot, sol, node, action, report) {
   };
 }
 
-/** Solves (or finds) the turn and river for a spot and a 4-card board on pt-server. */
-export function solveSubgame(spot, board) {
-  return api("subgame", { spot, board });
+/**
+ * Solves (or finds) the turn and river for a spot and a 4-card board on pt-server. `extra` can
+ * hold a player type ({profile: {player, profile}}, as /api/profile): the solve is then the best
+ * play against it.
+ */
+export function solveSubgame(spot, board, extra = {}) {
+  return api("subgame", { spot, board, ...extra });
 }
 
 /**
  * A node of a subgame solve: {type: "decision" | "chance" | "terminal", ...} as pt-server's
- * /api/node. Solves it again if the server has let it go.
+ * /api/node. Solves it again if the server has let it go (with `sub.opts`, the solve's `extra`).
  */
 export async function subgameNode(sub, history) {
   try {
     return await api("subgame/node", { key: sub.key, history });
   } catch (e) {
     if (e.status !== 409) throw e;
-    const again = await solveSubgame(sub.spot, sub.board);
+    const again = await solveSubgame(sub.spot, sub.board, sub.opts || {});
     sub.key = again.key;
     return api("subgame/node", { key: sub.key, history });
   }
