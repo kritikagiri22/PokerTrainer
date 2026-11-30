@@ -13,6 +13,7 @@ import { initVariance, refreshVariance } from "./varianceview.js";
 import { initOpponents, refreshOpponents } from "./opponentsview.js";
 import { initPlay } from "./playview.js";
 import { initPlan, refreshPlan } from "./planview.js";
+import { initSheets } from "./cheatsheetview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
@@ -26,6 +27,7 @@ const views = {
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
+  sheets: document.getElementById("view-sheets"),
   pfsolver: document.getElementById("view-pfsolver"),
   solver: document.getElementById("view-solver"),
   multiway: document.getElementById("view-multiway"),
@@ -116,6 +118,7 @@ async function drill(spec) {
 
 function start(name) {
   if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
+  if (name === "sheets") return initSheets(views.sheets);
   if (name === "plan") return initPlan(views.plan, { onDrill: drill, onShow: (view) => show(view) });
   if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
   if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });

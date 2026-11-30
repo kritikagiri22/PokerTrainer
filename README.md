@@ -67,6 +67,9 @@ It has three parts:
      solved flop, and shows how much EV the rules give up. The **Simple** tab in Study and the
      Postflop solver does the same for the decision on screen (see
      [Simple strategies](#simple-strategies)).
+   - **Cheat sheets** prints a preflop chart as two pages of simple grids, one action per hand,
+     for every open and every answer to an open or a 3-bet, at any depth and against any player
+     type (see [Cheat sheets](#cheat-sheets)).
    - **Preflop solver** shows GTO preflop ranges for 6-max cash games: every seat's opens,
      3-bets, 4-bets and calls as 13×13 grids, with the EV of every hand and action. Browse the
      bundled charts, or solve your own stack depth, bet sizes and rake with the local server.
@@ -633,6 +636,33 @@ warning that their numbers are rough.
 strategy** on the Simple tab saves a lock (see [Node locking](#node-locking)) with every combo
 on its rule. Click **Solve with this lock**, and the Locks panel shows each player's EV for the
 whole hand, GTO against the solve where the other player adjusts to your rules.
+
+## Cheat sheets
+
+The **Cheat sheets** tab turns a preflop chart into something you can keep next to the table.
+Pick a chart (stack depth, rake, straddle or antes) and who you're up against, then **Print or
+save as PDF**: two A4 pages.
+
+- **Simple**: every hand takes the action the solver takes with it most often, so each hand
+  has one answer. The sheet says what that costs against the full chart: under 0.1bb per 100
+  hands, since the hands the solver mixes are close either way.
+- **Every spot**: the opens from each seat, all 15 answers to an open (3-bet, call or fold) and
+  all 15 answers to a 3-bet (4-bet, call or fold). Each has a grid (hands outside your range at
+  that point are hatched) and the ranges written the short way: `22+, A2s+, K9s+, ATo+`.
+- **Against a player type**: the player type is the opponent in each spot (the blinds when you
+  open, the opener when you face an open, the 3-bettor when you face a 3-bet). The ranges move
+  by rules of thumb:
+  - against a nit, open a third more from the CO, BTN and SB, 3-bet for value only, call less
+    and fold more to their 3-bets;
+  - against a calling station, 3-bet for value only and a little wider, and continue less
+    against their rare 3-bets;
+  - against a maniac, 3-bet, 4-bet and call wider for value, and open a little tighter.
+
+  3-bets and 4-bets against a type are value only: the strongest hands by the chart's order.
+  Calls are the hands with the best calling EV in the chart. These rules aren't solved, so the
+  sheet also says what they cost if the player turns out to play like the solver, and lists
+  what to change after the flop against that type. Types that only go wrong after the flop
+  (gives up on the turn, rarely bluffs the river) keep the chart before it.
 
 ## Preflop solver
 
