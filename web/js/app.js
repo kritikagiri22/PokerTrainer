@@ -1,6 +1,6 @@
 import { initStudy, openInStudy } from "./study.js";
 import { initDrill, openDrill, refreshDrill } from "./drill.js";
-import { initRanges } from "./ranges.js";
+import { initExplorer } from "./explorerview.js";
 import { initMultiway, prefillMultiway } from "./multiway.js";
 import { initReports } from "./reports.js";
 import { initSolver, prefillSolver, openSolverAt, refreshSolver, solveSpotAt } from "./solver.js";
@@ -8,11 +8,15 @@ import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
 import { initSimplify } from "./simplifyview.js";
 import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
 import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
+import { initBankroll, refreshBankroll } from "./bankrollview.js";
+import { initOpponents, refreshOpponents } from "./opponentsview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
   progress: document.getElementById("view-progress"),
   hands: document.getElementById("view-hands"),
+  bankroll: document.getElementById("view-bankroll"),
+  opponents: document.getElementById("view-opponents"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
@@ -40,6 +44,8 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "drill") return started[name].then(() => refreshDrill());
   if (refresh && name === "progress") return started[name].then(() => refreshProgress());
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
+  if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
+  if (refresh && name === "opponents") return started[name].then(() => refreshOpponents());
   return started[name];
 }
 
@@ -58,6 +64,13 @@ async function openSolver(spot) {
 async function solveInSolver(spot, board) {
   await show("solver", { refresh: false });
   solveSpotAt(views.solver, spot, board);
+}
+
+/** Opens a heads-up pot from the range explorer in the postflop Solver, with its board. */
+async function openSolverBoard(spot, board) {
+  await openSolver(spot);
+  const input = views.solver.querySelector("#sv-board");
+  if (input && board) input.value = board;
 }
 
 /** Opens a three-way pot from the preflop solver in the Multiway solver, ready for a board. */
@@ -93,13 +106,15 @@ async function drill(spec) {
 
 function start(name) {
   if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
-  if (name === "ranges") return initRanges(views.ranges);
+  if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
   if (name === "solver") return initSolver(views.solver, { onDrill: drill });
   if (name === "multiway") return initMultiway(views.multiway);
   if (name === "pfsolver") return initPreflopSolver(views.pfsolver, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
+  if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand });
+  if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
   if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
   return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
 }
