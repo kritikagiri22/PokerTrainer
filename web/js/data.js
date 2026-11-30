@@ -1,32 +1,187 @@
-// Loads the solved library from web/data/ and turns each flop file into a navigable tree.
+// Loads the solution library from web/data/library/ (scripts/build_library.py) and turns each
+// solved flop into a navigable tree. Flops are stored once per set of flops that are the same up
+// to suits; any flop you ask for is read from its canonical form with the suits renamed back.
 
 import { handClass } from "./cards.js";
+import { canonicalFlop, invertMap, renameSuits, orderCombo, nearestFlop } from "./flops.js";
 
+const LIBRARY = "data/library";
 let indexPromise;
 const solutionCache = new Map();
 
 export function loadIndex() {
-  indexPromise ??= fetch("data/index.json").then((r) => {
-    if (!r.ok) throw new Error("data/index.json not found. Run scripts/build_library.py first.");
-    return r.json();
-  });
+  indexPromise ??= fetch(`${LIBRARY}/index.json`)
+    .then((r) => {
+      if (!r.ok) throw new Error("data/library/index.json not found. Run scripts/build_library.py first.");
+      return r.json();
+    })
+    .then((index) => {
+      for (const spot of index.spots) spot.solved = new Set(spot.flops.map((f) => f.flop));
+      return index;
+    });
   return indexPromise;
 }
 
+/**
+ * Where a flop is in a spot's library: its canonical form, whether that's solved, and if not
+ * the closest solved flop. {flop, canon, map, solved, nearest} (nearest is canonical).
+ */
+export function findFlop(spot, flop) {
+  const { canon, map } = canonicalFlop(flop);
+  const solved = spot.solved?.has(canon) ?? spot.flops.some((f) => f.flop === canon);
+  const nearest = solved ? canon : nearestFlop(canon, spot.flops.map((f) => f.flop));
+  return { flop, canon, map, solved, nearest };
+}
+
+/** Whether a spot has `flop` (in any suits) solved. */
+export function hasFlop(spot, flop) {
+  try {
+    return findFlop(spot, flop).solved;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A solved flop, as a tree of decision nodes. `flop` can be in any suits: the canonical solve is
+ * read and its suits renamed to match. Rejects if that flop isn't solved for the spot.
+ */
 export function loadSolution(spotId, flop) {
   const key = `${spotId}/${flop}`;
   if (!solutionCache.has(key)) {
-    solutionCache.set(
-      key,
-      fetch(`data/${key}.json`)
-        .then((r) => {
-          if (!r.ok) throw new Error(`Missing solution ${key}`);
-          return r.json();
-        })
-        .then(prepareSolution),
-    );
+    const { canon, map } = canonicalFlop(flop);
+    const raw = loadPacked(spotId, canon).then((sol) => {
+      const back = invertMap(map);
+      const renamed = canon === flop ? sol : renameSolution(sol, back, flop);
+      renamed.canon = { flop: canon, toCanon: map, fromCanon: back };
+      return prepareSolution(renamed);
+    });
+    solutionCache.set(key, raw);
+    raw.catch(() => solutionCache.delete(key));
   }
   return solutionCache.get(key);
+}
+
+/** A spot's strategy summaries for every solved flop (the Reports tab). */
+const reportCache = new Map();
+export function loadReports(spotId) {
+  if (!reportCache.has(spotId)) {
+    reportCache.set(spotId, fetch(`${LIBRARY}/${spotId}/reports.json`).then((r) => {
+      if (!r.ok) throw new Error(`No reports for ${spotId} yet.`);
+      return r.json();
+    }));
+  }
+  return reportCache.get(spotId);
+}
+
+async function loadPacked(spotId, canon) {
+  const r = await fetch(`${LIBRARY}/${spotId}/${canon}.bin`);
+  if (!r.ok) throw new Error(`Missing solution ${spotId}/${canon}`);
+  const packed = await r.arrayBuffer();
+  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return decodeLibraryFile(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+
+// ---- The packed format (scripts/libformat.py) -------------------------------------------------
+
+const CARD_RANKS = "23456789TJQKA";
+const CARD_SUITS = "cdhs";
+const cardName = (id) => CARD_RANKS[id >> 2] + CARD_SUITS[id & 3];
+const ALL_COMBOS = (() => {
+  const out = [];
+  for (let a = 0; a < 52; a++) for (let b = a + 1; b < 52; b++) out.push(cardName(b) + cardName(a));
+  return out;
+})();
+
+/** Reads a decompressed library file into pt-solver's JSON shape, with reach multiplied out. */
+export function decodeLibraryFile(bytes) {
+  const magic = String.fromCharCode(...bytes.subarray(0, 4));
+  if (magic !== "PTL1") throw new Error("Not a library file");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const hlen = view.getUint32(4, true);
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hlen)));
+  let pos = 8 + hlen;
+  const bits = (n) => {
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = (bytes[pos + (i >> 3)] >> (i & 7)) & 1;
+    pos += (n + 7) >> 3;
+    return out;
+  };
+  const players = ["oop", "ip"];
+  const hands = {};
+  const weights = {};
+  for (const p of players) {
+    const mask = bits(ALL_COMBOS.length);
+    hands[p] = ALL_COMBOS.filter((_, i) => mask[i]);
+    const n = hands[p].length;
+    weights[p] = new Float64Array(n);
+    for (let i = 0; i < n; i++) weights[p][i] = view.getUint16(pos + 2 * i, true) / 65535;
+    pos += 2 * n;
+  }
+  const scale = header.ev_scale;
+  const reach = new Map([["", { oop: weights.oop, ip: weights.ip }]]);
+  const nodes = [];
+  for (const meta of header.nodes) {
+    const p = meta.player;
+    const k = meta.actions.length;
+    const nAll = hands[p].length;
+    const have = bits(nAll);
+    const m = meta.n;
+    // Every action but the last in 255ths; the last gets what's left of 255.
+    const strat = [];
+    const left = new Int32Array(m).fill(255);
+    for (let a = 0; a < k - 1; a++) {
+      const col = new Float64Array(m);
+      for (let j = 0; j < m; j++) {
+        col[j] = bytes[pos + j] / 255;
+        left[j] -= bytes[pos + j];
+      }
+      pos += m;
+      strat.push(col);
+    }
+    strat.push(Float64Array.from(left, (u) => Math.max(0, u) / 255));
+    const ev = [];
+    for (let a = 0; a < k; a++) {
+      const col = new Float64Array(m);
+      for (let j = 0; j < m; j++) col[j] = Math.round(view.getInt16(pos + 2 * j, true) * scale * 100) / 100;
+      pos += 2 * m;
+      ev.push(col);
+    }
+    const eq = new Float64Array(m);
+    for (let j = 0; j < m; j++) eq[j] = bytes[pos + j] / 255;
+    pos += m;
+
+    const key = meta.path.join(" / ");
+    const here = reach.get(key);
+    const r = here[p];
+    const rows = new Array(nAll).fill(null);
+    const childReach = Array.from({ length: k }, () => new Float64Array(nAll));
+    for (let i = 0, j = 0; i < nAll; i++) {
+      if (!have[i]) continue;
+      for (let a = 0; a < k; a++) childReach[a][i] = r[i] * strat[a][j];
+      if (r[i] > 1e-4) {
+        const row = [Math.round(r[i] * 1e4) / 1e4];
+        for (let a = 0; a < k; a++) row.push(Math.round(strat[a][j] * 1e4) / 1e4);
+        for (let a = 0; a < k; a++) row.push(ev[a][j]);
+        row.push(Math.round(eq[j] * 1000) / 1000);
+        rows[i] = row;
+      }
+      j++;
+    }
+    meta.actions.forEach((a, i) => reach.set(key ? `${key} / ${actionLabel(a)}` : actionLabel(a), { ...here, [p]: childReach[i] }));
+    const { n, ...rest } = meta;
+    nodes.push({ ...rest, hands: rows });
+  }
+  const { nodes: _n, hands: _h, ev_scale: _s, ...facts } = header;
+  return { ...facts, hands, nodes, reach };
+}
+
+/** The same solution with every card's suit renamed (from the canonical flop to `flop`). */
+function renameSolution(sol, map, flop) {
+  const hands = {};
+  for (const p of ["oop", "ip"]) hands[p] = sol.hands[p].map((c) => orderCombo(renameSuits(c, map)));
+  const turns = (sol.turns || []).map((t) => ({ ...t, cards: t.cards.map((c) => ({ ...c, card: renameSuits(c.card, map) })) }));
+  return { ...sol, flop, hands, canonHands: sol.hands, turns };
 }
 
 /** Must match `action_label` in solver/src/main.rs, which formats floats Rust-style. */
@@ -75,9 +230,13 @@ function prepareSolution(sol) {
     node.labels = node.actions.map(actionLabel);
     byPath.set(node.key, node);
   }
+  const turns = new Map((sol.turns || []).map((t) => [t.path.join(" / "), t]));
   for (const node of sol.nodes) {
     node.children = node.labels.map((label) => byPath.get([...node.path, label].join(" / ")) || null);
+    // The turn report after each action that ends the flop with decisions left (null otherwise).
+    node.turns = node.labels.map((label) => turns.get([...node.path, label].join(" / ")) || null);
   }
+  sol.canonHands ??= sol.hands;
   sol.root = byPath.get("");
   sol.byPath = byPath;
   return sol;

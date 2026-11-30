@@ -4,6 +4,7 @@
 
 import { cardsHtml, handClass } from "./cards.js";
 import { loadIndex, loadSolution, nodeHands, rangeFrequencies, actionColor } from "./data.js";
+import { spotOptions } from "./spotlist.js";
 import { renderGrid, liveCombos, cellHint } from "./grid.js";
 import * as S from "./simplify.js";
 
@@ -322,6 +323,10 @@ function showHand(el, cls, c, level, actions) {
 
 const tab = { root: null, hooks: {}, index: null, spot: null, sols: [], path: null, picked: new Map(), seq: 0, groups: null };
 
+// Rules by texture use a spot's first flops in the library's solving order: every texture is
+// in them, and the tab stays quick however big the library gets.
+const MAX_FLOPS = 60;
+
 export async function initSimplify(root, hooks = {}) {
   tab.root = root;
   tab.hooks = hooks;
@@ -334,10 +339,11 @@ export async function initSimplify(root, hooks = {}) {
   root.innerHTML = `
     <div class="reports simplify">
       <aside class="panel controls">
-        <label>Spot <select id="sp-spot">${spots.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>
+        <label>Spot <select id="sp-spot">${spotOptions(spots)}</select></label>
         <label>Decision <select id="sp-node"></select></label>
         ${optionsHtml("sp-opts")}
-        <p class="hint">Simple rules for one decision on every solved flop, grouped by board texture: one bet size and
+        <p class="hint">Simple rules for one decision on the spot's solved flops (up to the first ${MAX_FLOPS} the library solved, which
+          cover every texture), grouped by board texture: one bet size and
           one rule per hand type, made from the solver's play on all the flops in the group. EV lost is the average over
           those flops when you play the group's rules on each of them.</p>
         <p class="hint">${HOW}</p>
@@ -388,8 +394,9 @@ async function selectSpot(id) {
   const seq = ++tab.seq;
   tab.spot = tab.index.spots.find((s) => s.id === id);
   tab.picked.clear();
-  tab.root.querySelector("#sp-main").innerHTML = `<p class="panel hint">Loading ${tab.spot.flops.length} flops…</p>`;
-  tab.sols = (await Promise.all(tab.spot.flops.map(({ flop }) => loadSolution(tab.spot.id, flop).then((sol) => ({ flop, sol })).catch(() => null)))).filter(Boolean);
+  const flops = tab.spot.flops.slice(0, MAX_FLOPS);
+  tab.root.querySelector("#sp-main").innerHTML = `<p class="panel hint">Loading ${flops.length} flops…</p>`;
+  tab.sols = (await Promise.all(flops.map(({ flop }) => loadSolution(tab.spot.id, flop).then((sol) => ({ flop, sol })).catch(() => null)))).filter(Boolean);
   if (seq !== tab.seq) return;
   if (!tab.sols.length) {
     tab.root.querySelector("#sp-node").innerHTML = "";

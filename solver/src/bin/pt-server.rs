@@ -31,6 +31,10 @@
 //!   GET  /api/multiway/status   its progress
 //!   POST /api/multiway/stop     stop early and keep the current strategy
 //!   POST /api/multiway/node     {history}  describe the node after `history`
+//!   POST /api/subgame       {spot, board, accuracy, max_iters}  solve a turn or river spot (a
+//!                           board of 4 or 5 cards) while the request waits; the Study tab sends
+//!                           the library's ranges at the end of a flop line. Returns its `key`.
+//!   POST /api/subgame/node  {key, history}  describe a node of that solve, like /api/node
 //!
 //! `history` lists action indexes for decision nodes and card ids (0-51) for chance nodes,
 //! the same as postflop-solver's `apply_history`. `solution` is "gto" (the last solve without
@@ -89,6 +93,38 @@ fn default_accuracy() -> f32 {
 
 fn default_iters() -> u32 {
     1000
+}
+
+/// Turn and river solves the Study tab asked for, kept so going back and forth through them
+/// doesn't solve again. They're small: a turn with one size per street takes a few MB.
+const SUBGAME_CACHE: usize = 8;
+
+/// The biggest subgame tree solved while a request waits, in GB.
+const SUBGAME_MAX_GB: f64 = 1.5;
+
+#[derive(Deserialize)]
+struct SubgameRequest {
+    spot: Spot,
+    board: String,
+    #[serde(default = "default_subgame_accuracy")]
+    accuracy: f32,
+    #[serde(default = "default_subgame_iters")]
+    max_iters: u32,
+}
+
+fn default_subgame_accuracy() -> f32 {
+    0.3
+}
+
+fn default_subgame_iters() -> u32 {
+    500
+}
+
+#[derive(Deserialize)]
+struct SubgameNodeRequest {
+    key: String,
+    #[serde(default)]
+    history: Vec<usize>,
 }
 
 #[derive(Deserialize)]
@@ -443,6 +479,8 @@ struct App {
     locks: LockSet,
     preflop: PreflopService,
     multiway: MultiwayService,
+    /// Solved subgames, the most recently used last.
+    subgames: Vec<Solved>,
 }
 
 type ApiResult = Result<Value, (u16, String)>;
@@ -460,6 +498,109 @@ fn root_ev(game: &mut PostFlopGame) -> [f64; 2] {
         *e = round(compute_average(&game.expected_values(p), game.normalized_weights(p)) as f64 / CHIPS_PER_BB, 3);
     }
     ev
+}
+
+/// Describes the node after `history` in a solve: a decision with every hand's strategy, a
+/// chance node with a report of every card that can come, or the end of the hand. `other` is
+/// the same tree solved another way (with or without locks), to compare decisions against.
+fn describe_node(solved: &mut Solved, other: Option<(&mut Solved, &str)>, solution: &str, history: &[usize]) -> ApiResult {
+    let game = &mut solved.game;
+
+    // Walk the history step by step so a bad entry gives an error instead of a panic.
+    let actors = locks::navigate(game, history).map_err(bad)?;
+    let mut board = solved.board.clone();
+    for (&step, actor) in history.iter().zip(&actors) {
+        if actor.is_none() {
+            board.push_str(&card_to_string(step as u8).unwrap_or_default());
+        }
+    }
+    let actors = actors_json(&actors);
+
+    let total = game.total_bet_amount();
+    let pot = solved.starting_pot + total[0] + total[1];
+
+    if game.is_terminal_node() {
+        return Ok(json!({ "type": "terminal", "solution": solution, "board": board, "pot_bb": bb(pot), "actors": actors }));
+    }
+
+    if game.is_chance_node() {
+        // Summarize what happens on every card that can come: the next player's action mix
+        // and both ranges' equity, like a turn/river report.
+        let mask = game.possible_cards();
+        let mut cards = Vec::new();
+        for card in 0..52u8 {
+            if mask & (1u64 << card) == 0 {
+                continue;
+            }
+            game.play(card as usize);
+            let mut entry = json!({ "card": card, "name": card_to_string(card).unwrap_or_default() });
+            if !game.is_terminal_node() && !game.is_chance_node() {
+                game.cache_normalized_weights();
+                let player = game.current_player();
+                let total = game.total_bet_amount();
+                let p = solved.starting_pot + total[0] + total[1];
+                let mut eq = [0.0; 2];
+                let mut ev = [0.0; 2];
+                for pl in 0..2 {
+                    let w = game.normalized_weights(pl);
+                    eq[pl] = round(compute_average(&game.equity(pl), w) as f64, 4);
+                    ev[pl] = round(compute_average(&game.expected_values(pl), w) as f64 / CHIPS_PER_BB, 2);
+                }
+                entry["player"] = json!(if player == 0 { "oop" } else { "ip" });
+                entry["actions"] = json!(game
+                    .available_actions()
+                    .iter()
+                    // The card starts a new street, so nobody has bet on it yet.
+                    .map(|a| action_json(a, p, [0, 0], player))
+                    .collect::<Vec<_>>());
+                entry["freq"] = json!(range_frequencies(game));
+                entry["equity"] = json!(eq);
+                entry["ev_bb"] = json!(ev);
+            }
+            cards.push(entry);
+            game.apply_history(history);
+        }
+        return Ok(json!({
+            "type": "chance",
+            "solution": solution,
+            "board": board,
+            "pot_bb": bb(pot),
+            "actors": actors,
+            "cards": cards,
+        }));
+    }
+
+    let player = game.current_player();
+    let combos = holes_to_strings(game.private_cards(player)).map_err(bad)?;
+    let locked = game.current_locking_strategy().is_some();
+    let mut node = decision_node_json(game, solved.starting_pot);
+    node["type"] = json!("decision");
+    node["solution"] = json!(solution);
+    node["locked"] = json!(locked);
+    node["board"] = json!(board);
+    node["combos"] = json!(combos);
+    node["actors"] = actors;
+
+    // The same decision in the other solution, to compare against.
+    if let Some((o, other_name)) = other {
+        let og = &mut o.game;
+        if locks::navigate(og, history).is_ok()
+            && !og.is_terminal_node()
+            && !og.is_chance_node()
+            && og.available_actions().len() == node["actions"].as_array().map_or(0, |a| a.len())
+        {
+            let olocked = og.current_locking_strategy().is_some();
+            let c = decision_node_json(og, o.starting_pot);
+            node["compare"] = json!({
+                "solution": other_name,
+                "locked": olocked,
+                "hands": c["hands"],
+                "equity": c["equity"],
+                "ev_bb": c["ev_bb"],
+            });
+        }
+    }
+    Ok(node)
 }
 
 /// Who acted at each step of a history: "oop", "ip", or null where a card was dealt.
@@ -719,99 +860,80 @@ impl App {
         let mut sols = self.solutions.lock().unwrap();
         let kind = sols.pick(req.solution.as_deref(), latest)?;
         let (Some(solved), other) = sols.with_other(kind) else { unreachable!() };
-        let game = &mut solved.game;
+        describe_node(solved, other.map(|o| (o, kind.other().name())), kind.name(), &req.history)
+    }
 
-        // Walk the history step by step so a bad entry gives an error instead of a panic.
-        let actors = locks::navigate(game, &req.history).map_err(bad)?;
-        let mut board = solved.board.clone();
-        for (&step, actor) in req.history.iter().zip(&actors) {
-            if actor.is_none() {
-                board.push_str(&card_to_string(step as u8).unwrap_or_default());
-            }
+    /// Solves a turn or river spot while the request waits, or finds it among the last ones.
+    fn subgame(&mut self, body: &str) -> ApiResult {
+        let req: SubgameRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
+        if req.board.len() != 8 && req.board.len() != 10 {
+            return Err(bad("A subgame starts on the turn or the river: the board needs 4 or 5 cards."));
         }
-        let actors = actors_json(&actors);
-
-        let total = game.total_bet_amount();
-        let pot = solved.starting_pot + total[0] + total[1];
-
-        if game.is_terminal_node() {
-            return Ok(json!({ "type": "terminal", "solution": kind.name(), "board": board, "pot_bb": bb(pot), "actors": actors }));
+        let key = tree_key(&req.spot, &req.board);
+        if let Some(i) = self.subgames.iter().position(|s| s.key == key) {
+            let solved = self.subgames.remove(i);
+            let v = json!({ "key": key, "cached": true, "seconds": 0.0, "summary": solved.summary() });
+            self.subgames.push(solved);
+            return Ok(v);
         }
-
-        if game.is_chance_node() {
-            // Summarize what happens on every card that can come: the next player's action mix
-            // and both ranges' equity, like a turn/river report.
-            let mask = game.possible_cards();
-            let mut cards = Vec::new();
-            for card in 0..52u8 {
-                if mask & (1u64 << card) == 0 {
-                    continue;
+        let (mut game, starting_pot) = build_game(&req.spot, &req.board).map_err(bad)?;
+        let memory_gb = game.memory_usage().1 as f64 / 1e9;
+        let limit = SUBGAME_MAX_GB.min(self.max_memory_gb);
+        if memory_gb > limit {
+            return Err(bad(format!(
+                "This {} tree needs {memory_gb:.1} GB, over the {limit:.1} GB a quick solve may use. \
+                 Open it in the Postflop solver instead.",
+                if req.board.len() == 8 { "turn" } else { "river" }
+            )));
+        }
+        let t0 = Instant::now();
+        game.allocate_memory(true);
+        let target = starting_pot as f32 * req.accuracy / 100.0;
+        let mut iterations = 0;
+        let mut expl = f32::INFINITY;
+        while iterations < req.max_iters.max(1) {
+            solve_step(&game, iterations);
+            iterations += 1;
+            if iterations % CHECK_EVERY == 0 || iterations == req.max_iters {
+                expl = compute_exploitability(&game);
+                if expl <= target {
+                    break;
                 }
-                game.play(card as usize);
-                let mut entry = json!({ "card": card, "name": card_to_string(card).unwrap_or_default() });
-                if !game.is_terminal_node() && !game.is_chance_node() {
-                    game.cache_normalized_weights();
-                    let player = game.current_player();
-                    let total = game.total_bet_amount();
-                    let p = solved.starting_pot + total[0] + total[1];
-                    let mut eq = [0.0; 2];
-                    for pl in 0..2 {
-                        eq[pl] = round(compute_average(&game.equity(pl), game.normalized_weights(pl)) as f64, 4);
-                    }
-                    entry["player"] = json!(if player == 0 { "oop" } else { "ip" });
-                    entry["actions"] = json!(game
-                        .available_actions()
-                        .iter()
-                        // The card starts a new street, so nobody has bet on it yet.
-                        .map(|a| action_json(a, p, [0, 0], player))
-                        .collect::<Vec<_>>());
-                    entry["freq"] = json!(range_frequencies(game));
-                    entry["equity"] = json!(eq);
-                }
-                cards.push(entry);
-                game.apply_history(&req.history);
-            }
-            return Ok(json!({
-                "type": "chance",
-                "solution": kind.name(),
-                "board": board,
-                "pot_bb": bb(pot),
-                "actors": actors,
-                "cards": cards,
-            }));
-        }
-
-        let player = game.current_player();
-        let combos = holes_to_strings(game.private_cards(player)).map_err(bad)?;
-        let locked = game.current_locking_strategy().is_some();
-        let mut node = decision_node_json(game, solved.starting_pot);
-        node["type"] = json!("decision");
-        node["solution"] = json!(kind.name());
-        node["locked"] = json!(locked);
-        node["board"] = json!(board);
-        node["combos"] = json!(combos);
-        node["actors"] = actors;
-
-        // The same decision in the other solution, to compare against.
-        if let Some(o) = other {
-            let og = &mut o.game;
-            if locks::navigate(og, &req.history).is_ok()
-                && !og.is_terminal_node()
-                && !og.is_chance_node()
-                && og.available_actions().len() == node["actions"].as_array().map_or(0, |a| a.len())
-            {
-                let olocked = og.current_locking_strategy().is_some();
-                let c = decision_node_json(og, o.starting_pot);
-                node["compare"] = json!({
-                    "solution": kind.other().name(),
-                    "locked": olocked,
-                    "hands": c["hands"],
-                    "equity": c["equity"],
-                    "ev_bb": c["ev_bb"],
-                });
             }
         }
-        Ok(node)
+        if iterations % CHECK_EVERY != 0 && iterations != req.max_iters {
+            expl = compute_exploitability(&game);
+        }
+        finalize(&mut game);
+        let root_ev = root_ev(&mut game);
+        let solved = Solved {
+            game,
+            starting_pot,
+            board: req.board.clone(),
+            key: key.clone(),
+            memory_gb,
+            root_ev,
+            exploitability_pct: expl as f64 / starting_pot as f64 * 100.0,
+            iterations,
+            locks_version: 0,
+            profile: Value::Null,
+        };
+        let v = json!({ "key": key, "cached": false, "seconds": round(t0.elapsed().as_secs_f64(), 2), "summary": solved.summary() });
+        self.subgames.push(solved);
+        if self.subgames.len() > SUBGAME_CACHE {
+            self.subgames.remove(0);
+        }
+        Ok(v)
+    }
+
+    fn subgame_node(&mut self, body: &str) -> ApiResult {
+        let req: SubgameNodeRequest = serde_json::from_str(body).map_err(|e| bad(e.to_string()))?;
+        let solved = self
+            .subgames
+            .iter_mut()
+            .find(|s| s.key == req.key)
+            .ok_or((409, "That turn solve isn't kept any more: solve it again.".to_string()))?;
+        describe_node(solved, None, "subgame", &req.history)
     }
 
     /// A decision with what the review coach explains it from: the other player's range there and
@@ -1054,6 +1176,8 @@ impl App {
                 Ok(json!({ "ok": true }))
             }
             (Method::Post, "/api/node") => self.node(&body),
+            (Method::Post, "/api/subgame") => self.subgame(&body),
+            (Method::Post, "/api/subgame/node") => self.subgame_node(&body),
             (Method::Post, "/api/coach") => self.coach(&body),
             (Method::Post, "/api/lock/preview") => self.lock_preview(&body),
             (Method::Post, "/api/locks/add") => self.lock_add(&body),
@@ -1152,6 +1276,7 @@ fn main() {
         locks: LockSet::default(),
         preflop: PreflopService::new(default_cache_path()),
         multiway: MultiwayService::new(),
+        subgames: Vec::new(),
     };
     for req in server.incoming_requests() {
         app.handle(req);

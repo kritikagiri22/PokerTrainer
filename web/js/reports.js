@@ -1,13 +1,14 @@
-// Reports view: one spot's first-decision strategy across every solved flop,
-// so you can see how c-bet frequency and sizing change with board texture.
+// Reports view: one decision of a spot on every solved flop, so you can see how often each
+// action is taken, and with what equity, as the board changes. The averages count every flop,
+// not only the solved ones: each solved flop stands for the flops closest to it.
 
 import { RANKS, cardsHtml, splitCards } from "./cards.js";
-import { loadIndex, actionText, actionColor } from "./data.js";
+import { loadIndex, loadReports, actionText, actionColor, actionLabel } from "./data.js";
+import { flopShares } from "./flops.js";
+import { spotOptions } from "./spotlist.js";
 
-const NODES = {
-  oop_first: (spot) => `${spot.oop} first to act`,
-  ip_vs_check: (spot) => `${spot.ip} after ${spot.oop} checks`,
-};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const TAGS = ["All", "Rainbow", "Two-tone", "Monotone", "Paired", "Connected", "A-high", "Broadway-high", "Middle", "Low"];
 
 /** Texture tags for a flop like "Ks7d2c". */
 export function flopTextures(flop) {
@@ -27,52 +28,106 @@ export function flopTextures(flop) {
   return tags;
 }
 
-const state = { spot: null, node: "ip_vs_check", sort: { key: "flop", dir: 1 }, filter: "All" };
+const state = { index: null, spot: null, reports: null, shares: null, decisions: [], key: "Check", sort: { key: "flop", dir: 1 }, filter: "All", seq: 0 };
 
 export async function initReports(root, { onOpenStudy }) {
   const index = await loadIndex();
-  const spots = index.spots.filter((s) => s.flops.some((f) => f.report));
+  state.index = index;
+  const spots = index.spots.filter((s) => s.flops.length);
   if (!spots.length) {
-    root.innerHTML = `<p class="panel">No reports yet. Run <code>python3 scripts/build_library.py --index-only</code>.</p>`;
+    root.innerHTML = `<p class="panel">No solved flops yet. Run <code>python3 scripts/build_library.py</code>.</p>`;
     return;
   }
-  state.spot = spots[0];
   root.innerHTML = `
     <div class="reports">
       <aside class="panel controls">
-        <label>Spot <select id="rp-spot">${spots.map((s) => `<option value="${s.id}">${s.name}</option>`).join("")}</select></label>
+        <label>Spot <select id="rp-spot">${spotOptions(spots)}</select></label>
         <label>Decision <select id="rp-node"></select></label>
-        <label>Texture <select id="rp-filter"></select></label>
+        <label>Texture <select id="rp-filter">${TAGS.map((t) => `<option>${t}</option>`).join("")}</select></label>
         <div id="rp-avg"></div>
         <p class="hint">Click a column to sort, or a row to open that flop in Study.</p>
       </aside>
-      <section class="panel"><div class="scroll"><table class="report" id="rp-table"></table></div></section>
+      <section class="panel"><div class="scroll"><table class="report flops" id="rp-table"></table></div></section>
     </div>`;
-  const nodeSel = root.querySelector("#rp-node");
-  const filterSel = root.querySelector("#rp-filter");
-  const tags = ["All", "Rainbow", "Two-tone", "Monotone", "Paired", "Connected", "A-high", "Broadway-high", "Middle", "Low"];
-  filterSel.innerHTML = tags.map((t) => `<option>${t}</option>`).join("");
-
-  const fillNodes = () => {
-    nodeSel.innerHTML = Object.entries(NODES).map(([k, f]) => `<option value="${k}">${f(state.spot)}</option>`).join("");
-    nodeSel.value = state.node;
-  };
-  root.querySelector("#rp-spot").onchange = (e) => {
-    state.spot = spots.find((s) => s.id === e.target.value);
-    fillNodes();
+  root.querySelector("#rp-spot").onchange = (e) => selectSpot(root, e.target.value, onOpenStudy);
+  root.querySelector("#rp-node").onchange = (e) => {
+    state.key = e.target.value;
     draw(root, onOpenStudy);
   };
-  nodeSel.onchange = (e) => { state.node = e.target.value; draw(root, onOpenStudy); };
-  filterSel.onchange = (e) => { state.filter = e.target.value; draw(root, onOpenStudy); };
-  fillNodes();
+  root.querySelector("#rp-filter").onchange = (e) => {
+    state.filter = e.target.value;
+    draw(root, onOpenStudy);
+  };
+  await selectSpot(root, spots[0].id, onOpenStudy);
+}
+
+async function selectSpot(root, spotId, onOpenStudy) {
+  const seq = ++state.seq;
+  const spot = state.index.spots.find((s) => s.id === spotId);
+  root.querySelector("#rp-spot").value = spotId;
+  const table = root.querySelector("#rp-table");
+  table.innerHTML = `<tr><td class="hint">Loading…</td></tr>`;
+  let reports;
+  try {
+    reports = (await loadReports(spotId)).flops;
+  } catch (e) {
+    if (seq === state.seq) table.innerHTML = `<tr><td class="error">${esc(e.message)}</td></tr>`;
+    return;
+  }
+  if (seq !== state.seq) return;
+  state.spot = spot;
+  state.reports = reports;
+  state.shares = flopShares(spot.flops.map((f) => f.flop).filter((f) => reports[f]), state.index.flops);
+
+  // Every decision with a choice, on any flop, in the order of the tree.
+  const seen = new Map();
+  for (const { flop } of spot.flops) {
+    for (const [key, node] of Object.entries(reports[flop]?.nodes || {})) {
+      if (!seen.has(key)) seen.set(key, node);
+    }
+  }
+  state.decisions = [...seen.keys()].filter((k) => seen.get(k).actions.length > 1).sort((a, b) => depth(a) - depth(b));
+  if (!state.decisions.includes(state.key)) state.key = state.decisions.includes("Check") ? "Check" : state.decisions[0];
+  const name = (p) => (p === "oop" ? spot.oop : spot.ip);
+  const sel = root.querySelector("#rp-node");
+  sel.innerHTML = state.decisions.map((k) => `<option value="${esc(k)}">${esc(lineName(k, seen, name))}</option>`).join("");
+  sel.value = state.key;
   draw(root, onOpenStudy);
 }
 
+const depth = (key) => (key ? key.split(" / ").length : 0);
+
+/** "BB checks, BTN bets 33%: BB to act" for a decision's path key. */
+function lineName(key, nodes, name) {
+  const node = nodes.get(key);
+  if (!key) return `${name(node.player)} first to act`;
+  const labels = key.split(" / ");
+  const steps = labels.map((label, i) => {
+    const actor = nodes.get(labels.slice(0, i).join(" / "));
+    const a = actor?.actions.find((x) => actionLabel(x) === label);
+    return actor && a ? `${name(actor.player)} ${verb(a)}` : label;
+  });
+  return `${steps.join(", ")}: ${name(node.player)} to act`;
+}
+
+function verb(a) {
+  switch (a.type) {
+    case "check": return "checks";
+    case "call": return "calls";
+    case "fold": return "folds";
+    case "bet": return `bets ${a.pct}%`;
+    case "raise": return `raises to ${a.to_bb}bb`;
+    case "allin": return "goes all-in";
+    default: return a.type;
+  }
+}
+
 function draw(root, onOpenStudy) {
-  const spot = state.spot;
+  const { spot, reports, shares } = state;
   const rows = spot.flops
-    .filter((f) => f.report?.[state.node])
-    .map((f) => ({ flop: f.flop, tags: flopTextures(f.flop), ...f.report[state.node] }))
+    .map(({ flop }) => ({ flop, node: reports[flop]?.nodes?.[state.key] }))
+    .filter((r) => r.node)
+    .map(({ flop, node }) => ({ flop, tags: flopTextures(flop), share: shares.get(flop) || 0, ...node }))
     .filter((r) => state.filter === "All" || r.tags.includes(state.filter));
   const table = root.querySelector("#rp-table");
   if (!rows.length) {
@@ -81,23 +136,21 @@ function draw(root, onOpenStudy) {
     return;
   }
 
-  // Columns come from the first row; the bundled spots use the same sizes on every flop.
+  // Columns come from the first row: a spot has the same sizes on every flop.
   const actions = rows[0].actions;
   const col = (r, i) => r.freq[i] ?? 0;
   const hasEq = rows.every((r) => r.equity);
   const { key, dir } = state.sort;
-  rows.sort((a, b) => {
-    let va, vb;
-    if (key === "flop") {
-      [va, vb] = [a.flop, b.flop].map((f) => splitCards(f).map((c) => RANKS.indexOf(c[0])).join(","));
-    } else if (key === "eq") {
-      [va, vb] = [a.equity?.[0] ?? 0, b.equity?.[0] ?? 0];
-    } else {
-      [va, vb] = [col(a, +key), col(b, +key)];
-    }
-    return va < vb ? -dir : va > vb ? dir : 0;
-  });
+  const value = (r) => {
+    if (key === "flop") return splitCards(r.flop).map((c) => String(RANKS.indexOf(c[0])).padStart(2, "0")).join(",");
+    if (key === "eq") return r.equity?.[0] ?? 0;
+    if (key === "ev") return r.ev_bb?.[r.player === "oop" ? 0 : 1] ?? 0;
+    if (key === "share") return r.share;
+    return col(r, +key);
+  };
+  rows.sort((a, b) => (value(a) < value(b) ? -dir : value(a) > value(b) ? dir : 0));
 
+  const actor = rows[0].player === "oop" ? spot.oop : spot.ip;
   const arrow = (k) => (state.sort.key === String(k) ? (state.sort.dir > 0 ? " ▲" : " ▼") : "");
   table.innerHTML = `
     <thead><tr>
@@ -105,7 +158,8 @@ function draw(root, onOpenStudy) {
       <th>Texture</th>
       <th>Strategy</th>
       ${actions.map((a, i) => `<th data-sort="${i}"><i style="background:${actionColor(a, actions)}"></i>${actionText(a)}${arrow(i)}</th>`).join("")}
-      ${hasEq ? `<th data-sort="eq">${spot.oop} equity${arrow("eq")}</th>` : ""}
+      ${hasEq ? `<th data-sort="eq">${esc(spot.oop)} equity${arrow("eq")}</th><th data-sort="ev">${esc(actor)} EV${arrow("ev")}</th>` : ""}
+      <th data-sort="share" title="The share of all flops closest to this one: its weight in the averages">Weight${arrow("share")}</th>
     </tr></thead>
     <tbody>${rows
       .map((r) => `<tr data-flop="${r.flop}">
@@ -113,7 +167,8 @@ function draw(root, onOpenStudy) {
         <td class="tags">${r.tags.join(", ")}</td>
         <td><div class="freqbar">${actions.map((a, i) => `<span style="width:${col(r, i) * 100}%;background:${actionColor(a, actions)}"></span>`).join("")}</div></td>
         ${actions.map((_, i) => `<td>${(col(r, i) * 100).toFixed(0)}%</td>`).join("")}
-        ${hasEq ? `<td>${(r.equity[0] * 100).toFixed(1)}%</td>` : ""}
+        ${hasEq ? `<td>${(r.equity[0] * 100).toFixed(1)}%</td><td>${r.ev_bb[r.player === "oop" ? 0 : 1].toFixed(2)}</td>` : ""}
+        <td>${(r.share * 100).toFixed(1)}%</td>
       </tr>`)
       .join("")}</tbody>`;
 
@@ -125,12 +180,17 @@ function draw(root, onOpenStudy) {
   };
   table.querySelector("tbody").onclick = (e) => {
     const flop = e.target.closest("tr")?.dataset.flop;
-    if (flop) onOpenStudy(spot.id, flop, state.node === "ip_vs_check" ? ["Check"] : []);
+    if (flop) onOpenStudy(spot.id, flop, state.key ? state.key.split(" / ") : []);
   };
 
-  const avg = actions.map((_, i) => rows.reduce((s, r) => s + col(r, i), 0) / rows.length);
+  // Each flop weighs as much as the share of all flops closest to it.
+  const shareSum = rows.reduce((s, r) => s + r.share, 0);
+  const weight = (r) => (shareSum > 0 ? r.share / shareSum : 1 / rows.length);
+  const avg = actions.map((_, i) => rows.reduce((s, r) => s + weight(r) * col(r, i), 0));
+  const covered = state.filter === "All" ? "every flop" : `every ${state.filter.toLowerCase()} flop`;
   root.querySelector("#rp-avg").innerHTML = `
-    <h3>Average over ${rows.length} flop${rows.length > 1 ? "s" : ""}</h3>
+    <h3>${state.filter === "All" ? "All flops" : `${state.filter} flops`} <small>${rows.length} solved</small></h3>
     <div class="freqbar">${actions.map((a, i) => `<span style="width:${avg[i] * 100}%;background:${actionColor(a, actions)}"></span>`).join("")}</div>
-    ${actions.map((a, i) => `<div class="avgrow"><i style="background:${actionColor(a, actions)}"></i>${actionText(a)}<b>${(avg[i] * 100).toFixed(1)}%</b></div>`).join("")}`;
+    ${actions.map((a, i) => `<div class="avgrow"><i style="background:${actionColor(a, actions)}"></i>${actionText(a)}<b>${(avg[i] * 100).toFixed(1)}%</b></div>`).join("")}
+    <p class="hint">${esc(actor)}'s strategy over ${covered}: each solved flop counts for the flops closest to it (the Weight column).</p>`;
 }

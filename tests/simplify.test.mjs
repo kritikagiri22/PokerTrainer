@@ -1,5 +1,5 @@
 // Tests for the simplifier (web/js/simplify.js): hand types, rules and their wording, the EV
-// given up, and rules by board texture on the solved library in web/data.
+// given up, and rules by board texture on the solved library in web/data/library.
 //
 // Run from the repo root with: node --test tests/
 
@@ -12,8 +12,13 @@ const WEB = new URL("../web/", import.meta.url);
 // The app loads the library with fetch("data/..."); read it from disk instead.
 globalThis.fetch = async (url) => {
   try {
-    const text = await readFile(new URL(url, WEB), "utf8");
-    return { ok: true, status: 200, json: async () => JSON.parse(text) };
+    const buf = await readFile(new URL(url, WEB));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(buf.toString("utf8")),
+      arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+    };
   } catch {
     return { ok: false, status: 404, json: async () => ({}) };
   }
@@ -26,12 +31,12 @@ const cat = (combo, board) => S.handFeatures(combo, board).cat;
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-/** Every solved flop of a spot, with the decision at `path` on each. */
+/** The first solved flops of a spot (up to 24, a spread of textures), with the decision at `path` on each. */
 async function decisions(spotId, path) {
   const index = await D.loadIndex();
   const spot = index.spots.find((s) => s.id === spotId);
   const out = [];
-  for (const { flop } of spot.flops) {
+  for (const { flop } of spot.flops.slice(0, 24)) {
     const sol = await D.loadSolution(spotId, flop);
     const node = sol.byPath.get(path.join(" / "));
     if (node) out.push({ flop, node });
