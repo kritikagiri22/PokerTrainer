@@ -66,6 +66,13 @@ SPOTS = {
     "bb_vs_sb_3bp_chart": ("calibration", "scripts/calibration/bb_vs_sb_3bp_chart.json", "3bp", True),
 }
 
+# The same five chart spots at other stack depths (btn_vs_bb_srp_chart_40bb.json and so on,
+# written by preflop_check.py --spots from that depth's chart) give the fit its other
+# stack-to-pot ratios.
+for _path in sorted(glob.glob(os.path.join(ROOT, "scripts", "calibration", "*_chart_*bb.json"))):
+    _d = json.load(open(_path))
+    SPOTS[_d["id"]] = ("calibration", os.path.relpath(_path, ROOT), _d["pot_type"], _d["raiser_ip"])
+
 
 # Hand classes in the solver's order: row * 13 + col of the grid, suited above the diagonal.
 def class_name(i):
@@ -200,7 +207,8 @@ def extract(calib_dir):
             continue
         rows, n = extract_spot(folder)
         d = json.load(open(os.path.join(ROOT, definition)))
-        data[spot] = {"flops": n, "pot_bb": d["pot_bb"], "stack_bb": d["stack_bb"], "ranges": d["ranges"], **rows}
+        data[spot] = {"flops": n, "pot_bb": d["pot_bb"], "stack_bb": d["stack_bb"], "depth_bb": d.get("depth_bb", 100),
+                      "ranges": d["ranges"], **rows}
         print(f"{spot}: {n} flops, {len(rows['oop'])} + {len(rows['ip'])} classes")
     json.dump(data, open(DATA, "w"), indent=1)
     print(f"saved {os.path.relpath(DATA, ROOT)}")
@@ -225,9 +233,14 @@ def removal():
     return out
 
 
-def fit(data, pot_type, equity, avail):
-    """Pooled fit of one pot type: alpha, cubic, the feature weights, R2 and per spot its D."""
-    spots = [s for s, v in SPOTS.items() if v[2] == pot_type and s in data]
+def depth_of(spot, data):
+    return data[spot].get("depth_bb", 100)
+
+
+def fit(data, pot_type, equity, avail, depth=100):
+    """Pooled fit of one pot type at one depth: alpha, cubic, the feature weights, R2 and per
+    spot its D."""
+    spots = [s for s, v in SPOTS.items() if v[2] == pot_type and s in data and depth_of(s, data) == depth]
     sides = [(s, side) for s in spots for side in ("oop", "ip")]
     feats = np.array([features(c) for c in CLASSES])
     x = equity - 0.5
@@ -258,27 +271,46 @@ def fit(data, pot_type, equity, avail):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--extract", metavar="CALIB_DIR", help="re-extract the per-class data from solves first")
+    ap.add_argument("--json", metavar="FILE", help="also write every anchor's numbers as JSON")
     args = ap.parse_args()
     data = extract(args.extract) if args.extract else json.load(open(DATA))
     equity, avail = load_equity(), removal()
-    rust = []
-    for pot_type, name in (("srp", "SINGLE_RAISED"), ("3bp", "THREE_BET")):
-        alpha, cubic, gamma, r2, spots = fit(data, pot_type, equity, avail)
-        print(f"\n{pot_type}: alpha {alpha:.3f}, cubic {cubic:.3f}, play weights {np.round(gamma, 3).tolist()}"
-              f" ({', '.join(FEATURES)}), R2 {r2:.3f}")
-        raiser_ip, caller_ip, sprs = [], [], []
-        for s, (d, spr, total) in spots.items():
-            print(f"  {s}: in-position edge {d:+.4f} (SPR {spr:.1f}, preflop raiser"
-                  f" {'in' if SPOTS[s][3] else 'out of'} position; constants sum to {total:.3f})")
-            (raiser_ip if SPOTS[s][3] else caller_ip).append(d)
-            sprs.append(spr)
-        a, c = np.mean(raiser_ip), np.mean(caller_ip)
-        position, initiative = (a + c) / 2, (a - c) / 2
-        print(f"  position {position:+.4f}, initiative {initiative:+.4f} (mean SPR {np.mean(sprs):.2f})")
-        play = ", ".join(f"{g:.3f}" for g in gamma)
-        rust.append(f"const {name}: (f64, Params) = (\n    {np.mean(sprs):.2f},\n    Params {{ alpha: {alpha:.3f},"
-                    f" cubic: {cubic:.3f}, position: {position:.4f}, initiative: {initiative:.4f}, play: [{play}] }},\n);")
-    print("\nFor solver/src/preflop/model.rs:\n\n" + "\n\n".join(rust))
+    anchors = []
+    depths = sorted({depth_of(s, data) for s in data if s in SPOTS})
+    for depth in depths:
+        for pot_type in ("srp", "3bp"):
+            if not any(SPOTS[s][2] == pot_type and depth_of(s, data) == depth for s in data if s in SPOTS):
+                continue
+            alpha, cubic, gamma, r2, spots = fit(data, pot_type, equity, avail, depth)
+            print(f"\n{pot_type} at {depth:g}bb: alpha {alpha:.3f}, cubic {cubic:.3f}, play weights"
+                  f" {np.round(gamma, 3).tolist()} ({', '.join(FEATURES)}), R2 {r2:.3f}")
+            raiser_ip, caller_ip, sprs = [], [], []
+            for s, (d, spr, total) in spots.items():
+                print(f"  {s}: in-position edge {d:+.4f} (SPR {spr:.1f}, preflop raiser"
+                      f" {'in' if SPOTS[s][3] else 'out of'} position; constants sum to {total:.3f})")
+                (raiser_ip if SPOTS[s][3] else caller_ip).append(d)
+                sprs.append(spr)
+            if raiser_ip and caller_ip:
+                a, c = np.mean(raiser_ip), np.mean(caller_ip)
+                position, initiative = (a + c) / 2, (a - c) / 2
+            else:  # one side only: the whole edge is position
+                position, initiative = float(np.mean(raiser_ip or caller_ip)), 0.0
+            print(f"  position {position:+.4f}, initiative {initiative:+.4f} (mean SPR {np.mean(sprs):.2f})")
+            anchors.append({"spr": float(np.mean(sprs)), "kind": pot_type, "depth_bb": depth, "r2": float(r2),
+                            "alpha": float(alpha), "cubic": float(cubic), "position": float(position),
+                            "initiative": float(initiative), "play": [float(g) for g in gamma]})
+    anchors.sort(key=lambda a: a["spr"])
+    rows = []
+    for a in anchors:
+        play = ", ".join(f"{g:.3f}" for g in a["play"])
+        kind = "Kind::SingleRaised" if a["kind"] == "srp" else "Kind::ThreeBet"
+        rows.append(f"    // {a['kind']} at {a['depth_bb']:g}bb, R2 {a['r2']:.2f}\n"
+                    f"    Anchor {{ spr: {a['spr']:.2f}, kind: {kind}, params: Params {{ alpha: {a['alpha']:.3f},"
+                    f" cubic: {a['cubic']:.3f}, position: {a['position']:.4f}, initiative: {a['initiative']:.4f},"
+                    f" play: [{play}] }} }},")
+    print("\nFor solver/src/preflop/model.rs:\n\nconst ANCHORS: &[Anchor] = &[\n" + "\n".join(rows) + "\n];")
+    if args.json:
+        json.dump({"anchors": anchors}, open(args.json, "w"), indent=1)
 
 
 if __name__ == "__main__":

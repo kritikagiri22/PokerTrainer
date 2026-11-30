@@ -1,0 +1,34 @@
+{
+  "id": "btn_vs_bb_srp_chart_40bb",
+  "name": "BTN vs BB, single-raised pot",
+  "description": "BTN raise, BB call, with both ranges from the preflop chart 40bb.json. Used to fit the preflop solver's postflop model.",
+  "oop": "BB",
+  "ip": "BTN",
+  "pot_bb": 5.5,
+  "stack_bb": 37.5,
+  "ranges": {
+    "oop": "A8s:0.722,A7s:0.993,A6s,A5s:0.995,A4s:0.999,A3s,A2s,KJs:0.963,KTs:0.999,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,QJs:0.002,QTs:0.006,Q9s:0.985,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s,Q2s,KJo:0.999,QJo:0.997,JTs:0.002,J9s:0.025,J8s:0.292,J7s,J6s:0.981,J5s,J4s:0.999,J3s:0.998,J2s:0.838,KTo,QTo:0.999,JTo:0.568,T9s:0.004,T8s:0.612,T7s,T6s,T5s:0.638,T4s:0.239,T3s:0.006,T2s:0.001,A9o:0.034,K9o:0.999,Q9o:0.996,J9o:0.999,T9o:0.992,98s:0.038,97s,96s,95s:0.999,A8o:0.639,K8o:0.232,Q8o:0.001,J8o:0.001,T8o:0.004,98o:0.029,87s,86s,85s,84s:0.623,A7o:0.364,K7o:0.004,87o:0.001,76s,75s,74s:0.999,A6o:0.021,K6o:0.002,65s,64s,63s:0.995,A5o:0.999,55:0.002,54s,53s,52s:0.465,A4o:0.999,44:0.999,43s:0.999,A3o:0.998,33:0.929,A2o:0.999,22:0.011",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s:0.999,K3s:0.998,K2s:0.995,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s:0.999,Q6s:0.999,Q5s:0.997,Q4s:0.993,Q3s:0.962,Q2s:0.532,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s:0.999,J6s:0.985,J5s:0.941,J4s:0.033,J3s:0.007,J2s:0.003,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s:0.999,T6s:0.999,T5s:0.01,T4s:0.003,T3s:0.001,T2s:0.001,A9o,K9o:0.999,Q9o:0.998,J9o:0.997,T9o:0.996,99,98s,97s:0.999,96s:0.999,95s:0.011,A8o,K8o:0.98,Q8o:0.445,J8o:0.008,T8o:0.011,98o:0.008,88,87s,86s,85s:0.113,84s:0.001,A7o,K7o:0.551,J7o:0.001,T7o:0.001,87o:0.001,77,76s,75s:0.999,74s:0.002,A6o,K6o:0.312,66,65s,64s:0.011,63s:0.001,A5o,K5o:0.001,55,54s:0.333,53s:0.002,A4o,44,A3o:0.999,33,A2o:0.999,22"
+  },
+  "depth_bb": 40.0,
+  "spr": 6.82,
+  "pot_type": "srp",
+  "raiser_ip": true,
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  }
+}

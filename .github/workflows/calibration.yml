@@ -1,0 +1,113 @@
+# Solves the preflop model's calibration spots on GitHub's runners. Edit
+# .github/calibration-run.json and push to library-build to start a run: one job builds the
+# solvers and splits the solves across machines (scripts/calibration/plan_calibration.py), each
+# machine solves its flops, and a last job extracts every hand class's share of the pot
+# (scripts/fit_realization.py --extract), fits the model at every stack depth and pushes the
+# results to calibration/ on the library-data branch.
+name: Calibration
+
+on:
+  push:
+    branches: [library-build]
+    paths: [".github/calibration-run.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calibration
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            solver/target
+          key: solver-${{ runner.os }}-${{ hashFiles('solver/Cargo.lock', 'solver/src/**') }}
+          restore-keys: solver-${{ runner.os }}-
+      - name: Build the solvers
+        working-directory: solver
+        run: cargo build --release --bin pt-solver --bin pt-preflop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solvers
+          path: |
+            solver/target/release/pt-solver
+            solver/target/release/pt-preflop
+          retention-days: 1
+      - name: Split the solves across machines
+        id: plan
+        run: echo "matrix=$(python3 scripts/calibration/plan_calibration.py --run .github/calibration-run.json)" >> "$GITHUB_OUTPUT"
+
+  solve:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: solvers
+          path: solver/target/release
+      - run: chmod +x solver/target/release/*
+      - name: Solve
+        run: |
+          for task in ${{ matrix.tasks }}; do
+            spot=${task%%:*}; flop=${task##*:}
+            mkdir -p "calib/$spot"
+            solver/target/release/pt-solver --spot "scripts/calibration/$spot.json" --flop "$flop" \
+              --out "calib/$spot/$flop.json" --accuracy 1.0 --iters 400 > /dev/null
+            echo "$spot $flop done"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calib-${{ matrix.shard }}
+          path: calib
+          retention-days: 7
+
+  fit:
+    needs: [plan, solve]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: solvers
+          path: solver/target/release
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: calib-*
+          path: calib
+          merge-multiple: true
+      - run: chmod +x solver/target/release/*
+      - name: Build the preflop equity tables
+        working-directory: solver
+        run: ./target/release/pt-preflop --set stack_bb=20 --iters 1 --out "$RUNNER_TEMP/scratch.json" > /dev/null
+      - name: Fit the model
+        run: |
+          pip install numpy > /dev/null
+          python3 scripts/fit_realization.py --extract calib --json anchors.json | tee fit.txt
+          mkdir -p data/calibration
+          cp scripts/calibration/realization_data.json anchors.json fit.txt data/calibration/
+      - name: Push the fit
+        run: scripts/push_library.sh data "Fit the postflop model at every depth" calibration

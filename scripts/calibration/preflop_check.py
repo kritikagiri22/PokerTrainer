@@ -22,6 +22,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
 REFERENCE = os.path.join(ROOT, "web", "data", "preflop", "reference.json")
 SEATS = ["UTG", "HJ", "CO", "BTN", "SB", "BB"]
 RANKS = "AKQJT98765432"
@@ -199,8 +200,14 @@ def flop_spot(pack, pot_id, name, steps, pot_type, source):
     oop, ip = node["p"]
     stack = pack["config"]["stack_bb"] - st.invested[oop]
     line = ", ".join(f"{SEATS[s]} {k}" for s, k in steps if k != "fold")
+    depth = pack["config"]["stack_bb"]
+    spr = stack / node["pot"]
+    # The library's bet tree for this stack-to-pot ratio (make_spots.py imports this module, so
+    # import it here). At 100bb it is SRP_BETS and THREE_BET_BETS.
+    from make_spots import bets
+    aggressor = [s for s, k in steps if k == "raise"][-1]
     return {
-        "id": pot_id,
+        "id": pot_id if depth == 100 else f"{pot_id}_{depth:g}bb",
         "name": name,
         "description": f"{line}, with both ranges from the preflop chart {os.path.basename(source)}. "
                        "Used to fit the preflop solver's postflop model.",
@@ -209,7 +216,11 @@ def flop_spot(pack, pot_id, name, steps, pot_type, source):
         "pot_bb": round(node["pot"], 2),
         "stack_bb": round(stack, 2),
         "ranges": {"oop": range_string(st.reach[oop]), "ip": range_string(st.reach[ip])},
-        "bets": SRP_BETS if pot_type == "srp" else THREE_BET_BETS,
+        "depth_bb": depth,
+        "spr": round(spr, 2),
+        "pot_type": pot_type,
+        "raiser_ip": aggressor == ip,
+        "bets": bets(spr, aggressor == oop),
     }
 
 
@@ -243,7 +254,7 @@ def main():
         os.makedirs(args.spots, exist_ok=True)
         for pot_id, name, steps, pot_type in POTS:
             spot = flop_spot(pack, pot_id, name, steps, pot_type, args.pack)
-            path = os.path.join(args.spots, f"{pot_id}.json")
+            path = os.path.join(args.spots, f"{spot['id']}.json")
             json.dump(spot, open(path, "w"), indent=2)
             print(f"wrote {path}: {spot['oop']} vs {spot['ip']}, pot {spot['pot_bb']}bb, {spot['stack_bb']}bb behind")
 
