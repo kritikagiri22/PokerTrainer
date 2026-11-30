@@ -8,9 +8,10 @@ It has three parts:
    [postflop-solver](https://github.com/b-inary/postflop-solver). It solves one flop for one
    spot and exports every flop decision (strategy and EV for every combo) as JSON. It also
    has its own 6-max preflop solver (see [Preflop solver](#preflop-solver)).
-2. **Solution library** (`spots/`, `flops/`, `scripts/build_library.py`, `web/data/`): spot
-   definitions (preflop ranges, pot, stacks, bet sizes) and a script that batch-solves spots ×
-   flops into `web/data/`.
+2. **Solution library** (`spots/`, `flops/`, `scripts/`, `web/data/library/`): every common
+   heads-up 6-max pot, with ranges from the preflop solver's 100bb chart, solved ahead of time on
+   a spread of flops that covers every texture, so any spot and any flop opens at once (see
+   [The solution library](#the-solution-library)).
 3. **Web app** (`web/`): a static site with no build step.
    - **Drill** deals you spots from the solvers, preflop and postflop, and scores every
      decision by the EV it loses against the solution. It can play whole hands against your own
@@ -36,13 +37,15 @@ It has three parts:
      range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
      gets, the bet size), what your cards block, and how far your play was from the solver's in
      EV (see [Review coach](#review-coach)).
-   - **Study** is a strategy browser: the 13×13 grid shows each hand class's action mix (or
-     its EV or equity), you can step through the action tree, and hovering a cell shows every
-     combo's frequencies, EVs and equity. Each node also shows both ranges' equity, EV and
-     equity realization.
+   - **Study** browses the library like a solver: pick a spot and type any flop (or deal a
+     random one) and it opens at once, in your suits, or shows the closest solved flop. The
+     13×13 grid shows each hand class's action mix (or its EV or equity), you step through the
+     action tree, and hovering a cell shows every combo's frequencies, EVs and equity. Each line
+     that reaches the turn has a report of every turn card, and with the local server running,
+     any turn card opens the turn and the river hand by hand in well under a second.
    - **Reports** compares one decision (e.g. the c-bet after a check) across every solved flop,
-     sortable by action frequency and filterable by texture, so you can learn the patterns
-     instead of memorizing single boards.
+     sortable by action frequency, equity and EV and filterable by texture, with averages that
+     count every flop, so you can learn the patterns instead of memorizing single boards.
    - **Simplify** turns the solver's play at one decision into a few rules you can use at the
      table (one bet size, and bet, check or mix by hand type), per board texture across every
      solved flop, and shows how much EV the rules give up. The **Simple** tab in Study and the
@@ -91,8 +94,9 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static file server works (the page fetches `data/*.json`, so opening `index.html`
-directly from disk won't). You can also publish the `web/` folder with GitHub Pages.
+Any static file server works (the page fetches `data/`, so opening `index.html` directly from
+disk won't). You can also publish the `web/` folder with GitHub Pages. Study needs the local
+server only to play turns and rivers hand by hand; the flops and the turn reports are static.
 
 The web app's tests run with Node 22 or later, from the repo root:
 
@@ -110,8 +114,14 @@ solver. Pick where the spots come from:
   the situations and your seat. **Close decisions** (the default) deals only the hands the
   solver mixes with or that sit at the edge of a range; **Every hand** deals hands as often as
   they reach the spot.
-- **Flops**: flop decisions from the solution library: the first decision, facing a bet or
-  raise, or anywhere on the flop.
+- **Flops**: decisions from the solution library on the flop, the turn, the river or any
+  street: the first decision on the street, facing a bet or raise, or any. Spots come up as
+  often as they do at the table, and flops as often as the flops each solved one stands for, in
+  random suits. For the turn and river, the flop line to the turn is picked as often as the
+  ranges take it, the turn card at random, and pt-server solves the rest of the hand from the
+  ranges the line leaves (well under a second); the turn and river are played the way that solve
+  plays the ranges until a decision on your street comes up. Turn and river mistakes come back
+  for review like flop ones (solved again when they do). The turn and river need the server.
 - **Your solve**: whole hands, flop to river, on the spot you solved in the Postflop solver
   tab. The other player is dealt a real hand from their range and plays the solver's strategy
   for it, turn and river cards come at random, and at showdown you see what they had. Pick
@@ -580,8 +590,9 @@ solve takes under a minute.
   better than offsuit ones. The model is fit separately for single-raised and 3-bet pots and
   slides toward raw equity as the stack-to-pot ratio gets smaller; three-way pots use
   three-way equity with two thirds of the position and playability terms. The numbers are in
-  `solver/src/preflop/model.rs`, fit to eleven spots solved on 9 to 18 flops each: the
-  library's spots, a few with hand-written ranges in `scripts/calibration/`, and five blind and
+  `solver/src/preflop/model.rs`, fit to eleven spots solved on 9 to 18 flops each: six with
+  hand-written ranges in `scripts/calibration/` (three of them the library's spots before it
+  took its ranges from the chart), and five blind and
   button pots whose ranges both come from the bundled 100bb chart (`*_chart.json`: the BTN and
   SB opening against the BB, and 3-bet pots BB against BTN, SB against BTN and BB against SB),
   so the model is fit where the chart's own ranges meet. To refit it, solve the spots with
@@ -658,56 +669,85 @@ prints the tree size and memory, and `--iters`, `--accuracy`, `--check-every` an
   turn and river cards that are the same up to suits are solved separately (no suit
   isomorphism), so two-tone and monotone flops cost the same as rainbow ones.
 
-## Solve more spots and flops
+## The solution library
 
-You need Rust (https://rustup.rs).
+The library is every heads-up pot that at least 1% of the flops you see at a 6-max table come
+from (17 spots, about 80% of all flops), each solved on as many flops as the time spent
+building it allowed, the spots you play most getting the most. `web/data/library/index.json`
+lists the spots and their solved flops; the Study tab shows how many each one has.
+
+- **Spots** (`spots/*.json`, written by `scripts/make_spots.py`): who raised and who called,
+  the pot, the stacks and both ranges, taken from the 100bb no-rake preflop chart
+  (`web/data/preflop/100bb.json`), with how often each pot comes up. Bet sizes: 33% and 75% of
+  the pot on the flop (33% and 66% in 3-bet pots) for the preflop raiser and for the player in
+  position, raises to 3x, one size on the turn (66%) and the river (75%) with no raises there.
+  The preflop caller out of position checks the flop to the raiser: leading is rare in solver
+  play, and leaving it out halves the tree.
+- **Flops.** Of the 22,100 flops, 1,755 are different up to suits (Ks7d2c plays exactly like
+  Kh7c2s), so each is solved once and any flop you type is read from it with the suits renamed.
+  `flops/library.txt` (from `scripts/flops.py`) puts all 1,755 in the order to solve them: each
+  one is the flop that brings the rest closest to a solved flop, judged by pairing, suits, high
+  card, connectedness and the lower cards. So whatever a spot has solved is a good spread of
+  textures, and a flop that isn't solved is shown through the closest one that is.
+- **Turn reports.** Every flop line that reaches the turn has a report of every turn card: how
+  the first player on the turn plays it with their whole range, and both ranges' equity and EV.
+- **Files.** Each solve is packed into `web/data/library/<spot>/<flop>.bin` (about 25 KB for a
+  single-raised pot, see `scripts/libformat.py`): every flop decision with each combo's
+  strategy, EV and equity, and the turn reports. `web/data/library/<spot>/reports.json` has
+  the summaries the Reports tab compares.
+
+### Build or grow it
+
+You need Rust (https://rustup.rs) and Python 3 with NumPy.
 
 ```sh
 cd solver && cargo build --release && cd ..
-python3 scripts/build_library.py                          # all spots × flops/starter.txt
-python3 scripts/build_library.py --spots btn_vs_bb_srp    # one spot
-python3 scripts/build_library.py --flops flops/my_list.txt --accuracy 0.5 --iters 400
+python3 scripts/build_library.py --hours 8      # solve what's worth the most for 8 hours
+python3 scripts/build_library.py --solves 200   # or for the next 200 solves
+python3 scripts/build_library.py --status       # how many flops each spot has
+python3 scripts/build_library.py --spots btn_vs_bb_srp --flops 100   # one spot, its first 100 flops
 ```
 
-Already-solved flops are skipped, so you can stop the script and resume later. It rewrites
-`web/data/index.json` after each flop so the app picks up new solutions on reload.
-
-**How long it takes.** On a 4-core machine with the bundled bet sizes, a single-raised pot
-flop takes about 3 to 4 minutes and uses about 2 GB of RAM; a 3-bet pot flop takes under a
-minute. A full 18-flop set for one single-raised pot is about an hour. More cores make it
-proportionally faster.
+Every spot first gets 12 flops, one spot at a time, most common spots first. After that the next
+solve is the one worth the most per second: how often the spot comes up, times how much its next
+flop improves its spread of textures, over how long that spot takes to solve. Stop it whenever
+you like: what's solved stays, and the next run carries on. Each solve takes 10 seconds to two
+minutes on 4 cores to 0.5% of the pot. The full solves are also kept in `solver/cache/library/`
+(not in git), so `--repack` can pack them again after a change to the file format.
 
 ### Add your own spot
 
-Copy a file in `spots/` and change it:
+`python3 scripts/make_spots.py` writes the spots from a chart: `--chart` picks another one
+(e.g. `web/data/preflop/100bb-rake.json` with `--suffix _rake` for a raked library),
+`--min-share` how common a pot has to be, and `--dry-run` lists them without writing. Or copy a
+file in `spots/` and change it:
 
 - `ranges.oop` / `ranges.ip`: preflop ranges in solver syntax, e.g. `22+,A2s+,KQo,QJs:0.5`
   (`:0.5` means half the combos).
 - `pot_bb`, `stack_bb`: pot and effective stack at the start of the flop.
 - `bets`: sizes per street and player, as `%` of pot, `e` (geometric), `a` (all-in),
-  and raise sizes like `3x`. An empty raise string means no raises on that street.
-  Every extra size makes the tree, and the solve time, much bigger. The bundled spots use two
-  flop sizes, one turn size and one river size, with raises only on the flop.
+  and raise sizes like `3x`. An empty string means no bets (or no raises) on that street.
+  Every extra size makes the tree, and the solve time, much bigger.
 - `rake.rate` / `rake.cap_bb` (optional): e.g. `{"rate": 0.05, "cap_bb": 3}`.
+- `share` (optional): how often the spot comes up, which the build script uses to share out
+  its time.
 
 Then run the build script with `--spots <your id>`.
 
-### Add flops
-
-Put one flop per line in a text file (e.g. `KsQd4c`) and pass it with `--flops`. Solutions
-don't account for suit isomorphism, so `As7d2c` and `Ah7c2d` are separate solves; pick one
-representative per texture.
-
 ## Accuracy and limits
 
-- The bundled library targets 1% of the pot exploitability. Lower `--accuracy` for
-  tighter solutions at the cost of time.
-- The trees are simplified (few bet sizes, no turn/river raises) so they solve on a laptop.
-  Treat the output as a solid baseline, not the final word in every spot.
-- The precomputed library only exports flop decisions. Use the Postflop solver tab to explore
-  turns and rivers.
-- The library's spot ranges are hand-written approximations of 100bb 6-max ranges, not solver
-  output.
+- The library targets 0.5% of the pot exploitability. Lower `--accuracy` for tighter
+  solutions at the cost of time.
+- The trees are simplified (two flop sizes, one turn and river size, no turn or river raises,
+  no flop leads from the preflop caller) so they solve on a laptop. Treat the output as a solid
+  baseline, not the final word in every spot.
+- A flop that isn't solved is shown through the closest solved flop: close in texture, but not
+  the same flop. **Solve it exactly** sends it to the Postflop solver.
+- The library stores every flop decision and a report of every turn card. Turns and rivers hand
+  by hand are solved when you open them, from the ranges the flop line leaves (rounded to 1/255
+  per action in the library files), so they can differ slightly from a full solve of the flop.
+- The library's ranges come from the preflop solver's 100bb chart without rake, so they share
+  its limits (below).
 - The Preflop solver's charts are only as good as its postflop model: it values each hand from
   a fit to postflop solves instead of playing the flop out, so expect them to differ from
   full-game solvers by a few percent of hands at the edges of ranges. At 100bb without rake
@@ -731,6 +771,8 @@ representative per texture.
 | `GET /api/status` | | state, iteration, exploitability, time, memory, the finished solutions, the saved locks and the player type; while a type is set up before a solve, `phase` is `"profile"` and `phase_progress` goes from 0 to 1 |
 | `POST /api/stop` | | stops early and keeps the current strategy |
 | `POST /api/node` | `{history, solution}` | the node after `history`: a decision (strategy, EV and equity per combo, and the same decision in the other solution), a chance node (a summary for every card that can come), or terminal |
+| `POST /api/subgame` | `{spot, board, accuracy, max_iters}`; a board of 4 or 5 cards | solves a turn or river spot while the request waits (the Study tab sends the ranges a library flop line leaves, combo by combo) and returns its `key`; the last 8 are kept |
+| `POST /api/subgame/node` | `{key, history}` | a node of that solve, like `/api/node` |
 | `POST /api/coach` | `{history, solution}` | what the review coach needs at the decision after `history`: the decision as `/api/node` gives it, the other player's range there with each hand's equity (`other`), and how they answer each action (`answers`): their strategy per combo, each of your hands' equity against the ones that call, and `unsettled`, how much their hands lose on average against their own best play, as a share of the pot |
 | `POST /api/lock/preview` | `{history, solution, targets, hands, order}` | the strategy per combo a lock would set, and the frequencies before and after |
 | `POST /api/locks/add` | `{history, solution, targets, hands, order, wild, keep_path, label}` | saves a lock (replacing one on the same decision) and returns all locks |
@@ -767,7 +809,7 @@ the extra bets and raises come from the weakest hands. Situations without a rule
 
 ## Roadmap
 
-- Rebuild the library's spots from the preflop solver's ranges.
+- A raked library, and spots at other stack depths.
 - Calibrate the preflop solver's postflop model on postflop trees with turn and river raises,
   to close the gap to published raked charts in blind against button spots.
 - Aggregated turn and river reports across many flops.

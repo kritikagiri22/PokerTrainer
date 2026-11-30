@@ -13,8 +13,13 @@ const WEB = new URL("../web/", import.meta.url);
 // The app loads the library with fetch("data/..."); read it from disk instead.
 globalThis.fetch = async (url) => {
   try {
-    const text = await readFile(new URL(url, WEB), "utf8");
-    return { ok: true, status: 200, json: async () => JSON.parse(text) };
+    const buf = await readFile(new URL(url, WEB));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(buf.toString("utf8")),
+      arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+    };
   } catch {
     return { ok: false, status: 404, json: async () => ({}) };
   }
@@ -113,14 +118,14 @@ test("a turn or river card's effect on your range", () => {
 
 test("the coach's verdict is the Drill's grade, for every hand and action", async () => {
   let checked = 0;
-  for (const [spot, flop, path] of [["btn_vs_bb_srp", "8c7c5d", ""], ["btn_vs_bb_srp", "8c7c5d", "Check"], ["bb_vs_btn_3bp", "Ks7d2c", "Check"]]) {
+  for (const [spot, flop, path] of [["btn_vs_bb_srp", "8c7c5d", "Check / Bet 75%"], ["btn_vs_bb_srp", "8c7c5d", "Check"], ["bb_vs_btn_3bp", "Ks7d2c", "Check"]]) {
     const { node, hands, facts } = await libraryDecision(spot, flop, path);
     for (const h of hands.filter((_, i) => i % 7 === 0)) {
       const best = Math.max(...h.ev);
       for (let a = 0; a < node.actions.length; a++) {
         const g = grade(Math.max(0, best - h.ev[a]), node.pot_bb, h.strat[a]);
         const { headline } = C.explainPostflop(facts(h.combo, a));
-        if (g.cls === "good") assert.match(headline, /You [^.:,]+(: that's the solver's play|, one of the solver's plays|: the solver (doesn't|rarely does).*worth about the same)\./, `${h.combo} ${a}: ${headline}`);
+        if (g.cls === "good") assert.match(headline, /You (?:[^.:,]|\.\d)+(: that's the solver's play|, one of the solver's plays|: the solver (doesn't|rarely does).*worth about the same)\./, `${h.combo} ${a}: ${headline}`);
         else assert.ok(headline.includes(` is ${/^[aeiou]/i.test(g.label) ? "an" : "a"} ${g.label.toLowerCase()}: it gives up `), `${h.combo} ${a} (${g.label}): ${headline}`);
         checked++;
       }
@@ -130,7 +135,7 @@ test("the coach's verdict is the Drill's grade, for every hand and action", asyn
 });
 
 test("explanations of library decisions have every part, with nothing missing", async () => {
-  for (const [spot, flop, path] of [["btn_vs_bb_srp", "8c7c5d", ""], ["btn_vs_bb_srp", "8c7c5d", "Check"], ["bb_vs_btn_3bp", "Ks7d2c", "Check / Bet 33%"]]) {
+  for (const [spot, flop, path] of [["btn_vs_bb_srp", "8c7c5d", "Check / Bet 33%"], ["btn_vs_bb_srp", "8c7c5d", "Check"], ["bb_vs_btn_3bp", "Ks7d2c", "Check / Bet 33%"]]) {
     const { node, hands, facts } = await libraryDecision(spot, flop, path);
     for (const h of hands.filter((_, i) => i % 11 === 0)) {
       const chosen = h.strat.indexOf(Math.min(...h.strat));
@@ -157,7 +162,7 @@ test("facts of a library decision: the other range from their last action, answe
     assert.ok(Math.abs(want - got) < 1e-3, `${root.combos[i]}: ${got} vs ${want}`);
     if (other.hands[i]) assert.equal(other.hands[i].length, 2); // [reach, equity]
   });
-  assert.equal(k, 3);
+  assert.equal(k, 1); // the library's preflop caller checks every flop to the raiser
   // The BB answers each of the BTN's bets; a check moves to the turn.
   assert.equal(answers.length, node.actions.length);
   assert.notEqual(answers[0].type, "decision");
