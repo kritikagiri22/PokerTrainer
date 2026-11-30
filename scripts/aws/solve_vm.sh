@@ -12,7 +12,7 @@ shutdown -h "+$(python3 -c "print(int(($HOURS + 0.5) * 60))")"
 OUT="s3://$BUCKET/runs/$RUN"
 WORK=/var/tmp/library
 START=$(date +%s)
-export AWS_DEFAULT_REGION=$REGION
+export AWS_DEFAULT_REGION=$REGION AWS_REGION=$REGION
 log() {
   echo "$(date -u +%FT%TZ) $*" | tee -a "$WORK.log"
   aws s3 cp --quiet "$WORK.log" "$OUT/logs/$NAME.log" 2>/dev/null

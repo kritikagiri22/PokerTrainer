@@ -3,9 +3,9 @@
   "run": "Nothing yet: waiting for the AWS account to be set up",
   "spots": [],
   "max_flops": 100,
-  "jobs": 8,
+  "jobs": 4,
   "hours": 8,
-  "region": "us-east-1",
+  "region": "us-east-2",
   "machine_types": "c6a.2xlarge c7a.2xlarge c6i.2xlarge m6a.2xlarge",
   "budget_usd": 190,
   "price_per_hour": 0.2

@@ -67,7 +67,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
+          aws-region: us-east-2
       - if: env.SKIP == ''
         uses: actions/cache@v4
         with:
@@ -87,7 +87,7 @@ jobs:
           set -eu
           RUN="r${{ github.run_id }}"
           cfg() { python3 -c "import json; print(json.load(open('$RUN_FILE')).get('$1', '$2'))"; }
-          REGION=$(cfg region us-east-1); export AWS_DEFAULT_REGION=$REGION
+          REGION=$(cfg region us-east-2); export AWS_DEFAULT_REGION=$REGION AWS_REGION=$REGION
           TYPES=$(cfg machine_types "c6a.2xlarge c7a.2xlarge c6i.2xlarge m6a.2xlarge")
           MAX=$(cfg max_flops ''); HOURS=$(cfg hours 8); PRICE=$(cfg price_per_hour 0.2)
           ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
@@ -150,13 +150,13 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
+          aws-region: us-east-2
       - name: Copy the solves into the library
         run: |
           set -u
           RUN="${{ github.event.inputs.collect }}"
-          REGION=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('region', 'us-east-1'))")
-          export AWS_DEFAULT_REGION=$REGION
+          REGION=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('region', 'us-east-2'))")
+          export AWS_DEFAULT_REGION=$REGION AWS_REGION=$REGION
           LEFT=$(aws ec2 describe-instances --filters "Name=tag:library-run,Values=$RUN" \
             "Name=instance-state-name,Values=pending,running,stopping,shutting-down" --query 'length(Reservations[].Instances[])' --output text)
           if [ "$LEFT" != "0" ]; then
