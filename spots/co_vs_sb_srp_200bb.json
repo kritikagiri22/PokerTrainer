@@ -1,0 +1,44 @@
+{
+  "id": "co_vs_sb_srp_200bb",
+  "name": "CO vs SB, single-raised pot",
+  "description": "CO raises to 2.5bb, SB calls. 200bb deep, no rake. Ranges from the 200bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "CO",
+  "aggressor": "CO",
+  "pot_type": "srp",
+  "family": "co_vs_sb_srp",
+  "depth_bb": 200.0,
+  "spr": 32.92,
+  "bet_band": "deep",
+  "line": "CO raises to 2.5bb, SB calls",
+  "chart": "200bb, no rake",
+  "share": 0.02014,
+  "pot_bb": 6.0,
+  "stack_bb": 197.5,
+  "ranges": {
+    "oop": "AQs:0.001,AJs:0.154,ATs:0.993,A9s:0.954,A8s:0.943,A7s:0.777,A6s:0.671,A5s:0.02,A4s:0.003,KQs:0.744,KJs:0.712,KTs:0.995,K9s:0.08,K8s:0.402,AQo:0.005,KQo:0.66,QJs:0.81,QTs:0.991,Q9s:0.157,Q8s:0.103,AJo:0.997,KJo:0.07,JTs:0.758,J9s:0.627,J8s:0.356,ATo:0.994,T9s,T8s,99:0.004,98s,88:0.186,87s:0.007,77:0.996,66,55:0.999",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s:0.999,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s:0.999,K6s:0.998,K5s:0.995,K4s:0.812,K3s:0.038,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s:0.995,Q6s:0.984,Q5s:0.56,Q4s:0.003,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s:0.994,J6s:0.364,J5s:0.002,ATo,KTo:0.999,QTo:0.999,JTo:0.998,TT,T9s,T8s,T7s:0.996,T6s:0.898,T5s:0.001,T4s:0.001,A9o,K9o:0.952,Q9o:0.316,J9o:0.074,T9o:0.017,99,98s,97s:0.999,96s,95s:0.002,A8o:0.989,88,87s,86s,85s:0.003,A7o:0.002,77,76s,75s:0.004,66,65s:0.007,64s:0.001,55,54s:0.002,44,33:0.002"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "78a9f851fd0d"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "hj_vs_utg_3bp_40bb",
+  "name": "HJ vs UTG, 3-bet pot",
+  "description": "UTG raises to 2.5bb, HJ 3-bets to 7.5bb, UTG calls. 40bb deep, no rake. Ranges from the 40bb, no rake preflop chart.",
+  "oop": "UTG",
+  "ip": "HJ",
+  "aggressor": "HJ",
+  "pot_type": "3bp",
+  "family": "hj_vs_utg_3bp",
+  "depth_bb": 40.0,
+  "spr": 1.97,
+  "bet_band": "low",
+  "line": "UTG raises to 2.5bb, HJ 3-bets to 7.5bb, UTG calls",
+  "chart": "40bb, no rake",
+  "share": 0.00498,
+  "pot_bb": 16.5,
+  "stack_bb": 32.5,
+  "ranges": {
+    "oop": "AQs:0.998,AJs:0.996,ATs:0.064,A9s:0.001,KQs:0.795,KJs:0.007,KTs:0.001,AQo:0.337,QJs:0.002,QTs:0.001,JJ:0.004,JTs:0.001,TT:0.747,99:0.998,88:0.996,77:0.98",
+    "ip": "AA,AKs:0.623,AQs:0.006,ATs:0.001,A9s:0.91,A8s:0.285,A7s:0.023,A6s:0.001,A5s:0.003,A4s:0.001,AKo:0.998,KK,KQs:0.002,KJs:0.147,KTs:0.948,K9s:0.03,K8s:0.002,K7s:0.001,AQo:0.994,KQo:0.99,QQ:0.892,QJs:0.007,QTs:0.001,AJo:0.99,KJo:0.012,JJ:0.831,ATo:0.001,TT:0.742,99:0.063"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "15ad77a16ec2"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "hj_vs_co_4bp_80bb",
+  "name": "HJ vs CO, 4-bet pot",
+  "description": "HJ raises to 2.5bb, CO 3-bets to 7.5bb, HJ 4-bets to 18.75bb, CO calls. 80bb deep, no rake. Ranges from the 80bb, no rake preflop chart.",
+  "oop": "HJ",
+  "ip": "CO",
+  "aggressor": "HJ",
+  "pot_type": "4bp",
+  "family": "hj_vs_co_4bp",
+  "depth_bb": 80.0,
+  "spr": 1.57,
+  "bet_band": "low",
+  "line": "HJ raises to 2.5bb, CO 3-bets to 7.5bb, HJ 4-bets to 18.75bb, CO calls",
+  "chart": "80bb, no rake",
+  "share": 0.00162,
+  "pot_bb": 39.0,
+  "stack_bb": 61.25,
+  "ranges": {
+    "oop": "AA,AKs:0.998,AQs:0.001,AJs:0.059,ATs:0.984,A9s:0.434,A8s:0.128,A7s:0.003,AKo:0.67,KK:0.999,KQs:0.996,KJs:0.71,KTs:0.932,K9s:0.03,AQo:0.947,KQo:0.018,QQ:0.714,QJs:0.001,QTs:0.001,AJo:0.048,JJ:0.63,TT:0.431,99:0.002",
+    "ip": "AQs:0.513,AJs:0.02,ATs:0.018,KQs:0.44,KJs:0.71,QQ:0.001,JJ:0.572,TT:0.994,99:0.395"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1241d33bd5cb"
+}

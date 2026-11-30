@@ -1,0 +1,44 @@
+{
+  "id": "bb_vs_sb_3bp_40bb",
+  "name": "BB vs SB, 3-bet pot",
+  "description": "SB raises to 3bb, BB 3-bets to 9bb, SB calls. 40bb deep, no rake. Ranges from the 40bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BB",
+  "aggressor": "BB",
+  "pot_type": "3bp",
+  "family": "bb_vs_sb_3bp",
+  "depth_bb": 40.0,
+  "spr": 1.72,
+  "bet_band": "low",
+  "line": "SB raises to 3bb, BB 3-bets to 9bb, SB calls",
+  "chart": "40bb, no rake",
+  "share": 0.01675,
+  "pot_bb": 18.0,
+  "stack_bb": 31.0,
+  "ranges": {
+    "oop": "ATs:0.228,A9s:0.926,A8s:0.245,A7s:0.999,A6s:0.997,A5s:0.017,KQs,KJs,KTs,K9s,K8s,K7s:0.999,K6s:0.993,K5s:0.001,KQo:0.934,QJs,QTs,Q9s,Q8s,Q7s:0.982,Q6s:0.001,KJo:0.906,QJo,JTs,J9s,J8s,J7s:0.944,KTo:0.341,QTo:0.998,JTo:0.987,T9s,T8s,T7s:0.99,T9o:0.002,98s,97s:0.997,87s:0.998,77:0.069,76s:0.001,66:0.012,55:0.472,44:0.685,33:0.952",
+    "ip": "AA,AKs,AQs,AJs,ATs,AKo,KK,KQs:0.776,AQo,QQ,AJo:0.991,JJ,ATo:0.062,TT,99,Q8o:0.001,88,83s:0.001,K7o:0.002,Q7o:0.997,J7o:0.958,T7o:0.973,97o:0.006,77,72s:0.009,A6o:0.001,K6o:0.001,Q6o:0.545,J6o:0.022,T6o:0.966,96o:0.805,86o:0.239,76o:0.005,66:0.999,K5o:0.002,Q5o:0.425,J5o:0.001,85o:0.001,75o:0.989,65o:0.212,55:0.801,K4o:0.005,Q4o:0.001,64o:0.001,54o:0.897,44:0.976,33:0.004,22:0.012"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "15ad77a16ec2"
+}

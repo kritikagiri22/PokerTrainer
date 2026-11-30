@@ -1,0 +1,44 @@
+{
+  "id": "btn_vs_sb_srp_260bb",
+  "name": "BTN vs SB, single-raised pot",
+  "description": "BTN raises to 2.5bb, SB calls. 260bb deep, no rake. Ranges from the 260bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "srp",
+  "family": "btn_vs_sb_srp",
+  "depth_bb": 260.0,
+  "spr": 42.92,
+  "bet_band": "deep",
+  "line": "BTN raises to 2.5bb, SB calls",
+  "chart": "260bb, no rake",
+  "share": 0.03219,
+  "pot_bb": 6.0,
+  "stack_bb": 257.5,
+  "ranges": {
+    "oop": "AKs:0.132,AJs:0.001,ATs:0.795,A9s:0.998,A8s:0.99,A7s:0.802,A6s:0.847,A5s:0.056,A4s:0.133,A3s:0.004,KQs:0.96,KJs:0.432,KTs:0.06,K9s,K8s:0.983,K7s:0.011,K6s:0.005,K5s:0.001,AQo:0.059,KQo:0.042,QQ:0.101,QJs,QTs,Q9s,Q8s,Q7s:0.016,Q6s:0.001,AJo:0.463,KJo:0.504,QJo:0.974,JJ:0.001,JTs,J9s,J8s,J7s:0.016,ATo:0.991,KTo:0.246,QTo:0.391,JTo:0.02,TT:0.094,T9s,T8s,T7s:0.574,A9o:0.014,99:0.312,98s,97s,88:0.001,87s,77:0.001,76s:0.002,66:0.002,55:0.045,44:0.225",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s:0.999,K4s:0.997,K3s:0.994,K2s:0.977,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s:0.999,Q6s:0.998,Q5s:0.997,Q4s:0.99,Q3s:0.949,Q2s:0.483,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s:0.999,J6s:0.995,J5s:0.988,J4s,J3s:0.904,J2s:0.018,ATo,KTo,QTo,JTo:0.999,TT,T9s,T8s,T7s:0.999,T6s:0.999,T5s,T4s,T3s:0.011,T2s:0.002,A9o,K9o:0.998,Q9o:0.996,J9o:0.994,T9o:0.994,99,98s,97s,96s,95s,94s:0.014,93s:0.003,A8o,K8o:0.977,Q8o:0.853,J8o:0.46,T8o:0.377,98o:0.92,88,87s,86s,85s,84s:0.313,83s:0.001,A7o:0.999,K7o:0.547,97o:0.002,87o:0.005,77,76s,75s,74s,73s:0.004,A6o:0.983,K6o:0.001,66,65s,64s,63s:0.034,A5o:0.983,55,54s,53s,52s:0.003,A4o:0.344,44,43s,42s:0.001,33,22:0.999"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1258ac64760e"
+}

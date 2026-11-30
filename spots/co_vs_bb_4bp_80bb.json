@@ -1,0 +1,44 @@
+{
+  "id": "co_vs_bb_4bp_80bb",
+  "name": "CO vs BB, 4-bet pot",
+  "description": "CO raises to 2.5bb, BB 3-bets to 10bb, CO 4-bets to 22bb, BB calls. 80bb deep, no rake. Ranges from the 80bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "CO",
+  "aggressor": "CO",
+  "pot_type": "4bp",
+  "family": "co_vs_bb_4bp",
+  "depth_bb": 80.0,
+  "spr": 1.3,
+  "bet_band": "low",
+  "line": "CO raises to 2.5bb, BB 3-bets to 10bb, CO 4-bets to 22bb, BB calls",
+  "chart": "80bb, no rake",
+  "share": 0.00131,
+  "pot_bb": 44.5,
+  "stack_bb": 58.0,
+  "ranges": {
+    "oop": "AQs,AJs:0.999,ATs:0.005,KQs:0.046,AQo:0.163,QQ:0.022,JJ:0.291,TT,99,88:0.999,77:0.996",
+    "ip": "AA,AKs:0.998,A9s:0.001,A8s:0.005,A7s:0.001,AKo:0.323,KK:0.994,K9s:0.307,AQo:0.14,KQo:0.678,QQ:0.025,AJo:0.517,JJ:0.474,ATo:0.001,TT:0.381,99:0.006,88:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1241d33bd5cb"
+}

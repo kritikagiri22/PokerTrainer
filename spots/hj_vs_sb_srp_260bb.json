@@ -1,0 +1,44 @@
+{
+  "id": "hj_vs_sb_srp_260bb",
+  "name": "HJ vs SB, single-raised pot",
+  "description": "HJ raises to 2.5bb, SB calls. 260bb deep, no rake. Ranges from the 260bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "HJ",
+  "aggressor": "HJ",
+  "pot_type": "srp",
+  "family": "hj_vs_sb_srp",
+  "depth_bb": 260.0,
+  "spr": 42.92,
+  "bet_band": "deep",
+  "line": "HJ raises to 2.5bb, SB calls",
+  "chart": "260bb, no rake",
+  "share": 0.01867,
+  "pot_bb": 6.0,
+  "stack_bb": 257.5,
+  "ranges": {
+    "oop": "AKs:0.001,AQs:0.492,AJs:0.857,ATs:0.758,A9s:0.99,A8s:0.661,A7s:0.014,A6s:0.001,A5s:0.001,KQs:0.999,KJs:0.999,KTs:0.846,K9s:0.536,AQo:0.72,KQo:0.006,QJs,QTs,Q9s:0.999,AJo:0.994,KJo:0.001,JJ:0.001,JTs,J9s,ATo:0.001,TT:0.001,T9s,T8s:0.001,99:0.004,98s,88:0.893,77,66:0.707",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s:0.999,A5s,A4s:0.999,A3s:0.98,A2s:0.204,AKo,KK,KQs,KJs,KTs,K9s,K8s:0.998,K7s:0.993,K6s:0.94,K5s:0.387,K4s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s:0.999,Q8s:0.991,Q7s:0.136,Q6s:0.001,AJo,KJo,QJo:0.995,JJ,JTs,J9s:0.999,J8s:0.988,J7s:0.007,ATo,KTo:0.995,QTo:0.32,JTo:0.009,TT,T9s,T8s:0.989,T7s:0.01,T6s:0.001,A9o:0.998,K9o:0.003,99,98s:0.995,97s:0.294,96s:0.002,A8o:0.015,88,87s:0.995,86s:0.003,77,76s:0.003,66,55:0.611"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1258ac64760e"
+}

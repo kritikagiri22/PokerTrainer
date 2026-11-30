@@ -1,0 +1,44 @@
+{
+  "id": "bb_vs_sb_3bp_260bb",
+  "name": "BB vs SB, 3-bet pot",
+  "description": "SB raises to 3bb, BB 3-bets to 9bb, SB calls. 260bb deep, no rake. Ranges from the 260bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BB",
+  "aggressor": "BB",
+  "pot_type": "3bp",
+  "family": "bb_vs_sb_3bp",
+  "depth_bb": 260.0,
+  "spr": 13.94,
+  "bet_band": "high",
+  "line": "SB raises to 3bb, BB 3-bets to 9bb, SB calls",
+  "chart": "260bb, no rake",
+  "share": 0.02404,
+  "pot_bb": 18.0,
+  "stack_bb": 251.0,
+  "ranges": {
+    "oop": "AJs:0.006,ATs:0.227,A9s,A8s,A7s:0.999,A6s:0.998,A5s:0.67,A4s:0.952,A3s:0.985,A2s:0.706,KQs:0.35,KJs:0.024,KTs:0.452,K9s:0.924,K8s:0.988,K7s:0.984,K6s:0.617,K5s:0.194,K4s:0.004,K3s:0.001,AQo:0.011,KQo:0.959,QJs:0.262,QTs:0.288,Q9s:0.992,Q8s:0.99,Q7s:0.364,Q6s:0.014,Q5s:0.002,Q4s:0.001,AJo:0.867,KJo:0.395,QJo:0.562,JTs:0.173,J9s:0.959,J8s:0.993,J7s:0.301,J6s:0.001,J5s:0.001,ATo:0.997,KTo:0.678,QTo:0.057,JTo:0.169,T9s:0.788,T8s:0.991,T7s:0.872,T6s:0.007,A9o:0.005,K9o:0.001,T9o:0.001,99:0.001,98s:0.998,97s:0.988,96s:0.123,88:0.299,87s:0.999,86s:0.967,77,76s:0.987,75s:0.001,66,65s:0.481,55,44,33,22:0.994",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s:0.995,A8s:0.992,A7s:0.993,A6s:0.983,A5s:0.999,A4s:0.998,A3s:0.998,A2s:0.998,AKo,KK,KQs,KJs:0.999,KTs:0.998,K9s:0.03,K3s:0.001,K2s:0.012,AQo,KQo:0.367,QQ,QJs:0.916,QTs:0.039,Q2s:0.007,AJo:0.988,KJo:0.001,JJ,JTs:0.018,J2s:0.048,ATo:0.003,KTo:0.001,TT,A9o:0.002,K9o:0.001,99,92s:0.114,A8o:0.055,K8o:0.004,Q8o:0.002,J8o:0.093,88,82s:0.003,A7o:0.445,K7o:0.788,Q7o:0.987,J7o:0.983,T7o:0.516,97o:0.018,77,A6o:0.51,K6o:0.752,Q6o:0.013,86o:0.396,66,A5o:0.286,K5o:0.532,55,A4o,44,A3o,33,A2o,22"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1258ac64760e"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "co_vs_bb_srp_150bb",
+  "name": "CO vs BB, single-raised pot",
+  "description": "CO raises to 2.5bb, BB calls. 150bb deep, no rake. Ranges from the 150bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "CO",
+  "aggressor": "CO",
+  "pot_type": "srp",
+  "family": "co_vs_bb_srp",
+  "depth_bb": 150.0,
+  "spr": 26.82,
+  "bet_band": "deep",
+  "line": "CO raises to 2.5bb, BB calls",
+  "chart": "150bb, no rake",
+  "share": 0.10515,
+  "pot_bb": 5.5,
+  "stack_bb": 147.5,
+  "ranges": {
+    "oop": "AQs:0.001,AJs:0.001,ATs:0.007,A9s:0.985,A8s:0.817,A7s:0.999,A6s,A5s:0.676,A4s:0.983,A3s:0.535,A2s:0.488,KQs:0.002,KJs:0.002,KTs:0.163,K9s:0.516,K8s:0.808,K7s:0.99,K6s:0.986,K5s:0.98,K4s:0.974,K3s:0.434,K2s:0.516,AQo:0.002,KQo:0.916,QJs:0.008,QTs:0.434,Q9s:0.548,Q8s:0.991,Q7s,Q6s,Q5s,Q4s:0.999,Q3s:0.994,Q2s:0.018,AJo:0.948,KJo:0.64,QJo:0.658,JTs:0.338,J9s:0.929,J8s:0.995,J7s,J6s,J5s:0.999,J4s:0.985,J3s:0.002,ATo,KTo:0.999,QTo:0.999,JTo:0.985,T9s:0.995,T8s,T7s,T6s,T5s:0.604,T4s:0.001,A9o,K9o:0.998,Q9o:0.801,J9o:0.044,T9o:0.557,99:0.007,98s:0.999,97s,96s,95s:0.998,A8o:0.999,98o:0.001,88:0.895,87s,86s,85s,84s:0.003,A7o:0.99,77,76s,75s,74s:0.997,A6o:0.004,66,65s,64s:0.999,63s:0.001,A5o:0.613,55,54s,53s:0.997,A4o:0.001,44,43s:0.977,33,22",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s:0.999,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s:0.999,K5s:0.998,K4s:0.987,K3s:0.463,K2s:0.006,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s:0.997,Q6s:0.992,Q5s:0.933,Q4s:0.034,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s:0.996,J6s:0.508,J5s:0.009,J4s:0.001,ATo,KTo,QTo:0.999,JTo:0.999,TT,T9s,T8s,T7s:0.997,T6s:0.44,T5s:0.001,A9o,K9o:0.993,Q9o:0.889,J9o:0.442,T9o:0.261,99,98s,97s:0.999,96s:0.118,A8o:0.995,K8o:0.002,88,87s,86s:0.199,A7o:0.073,77,76s:0.998,75s:0.001,66,65s:0.003,55,44,33:0.004"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "89280d3639cf"
+}

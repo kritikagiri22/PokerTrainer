@@ -1,0 +1,44 @@
+{
+  "id": "hj_vs_btn_srp_150bb",
+  "name": "HJ vs BTN, single-raised pot",
+  "description": "HJ raises to 2.5bb, BTN calls. 150bb deep, no rake. Ranges from the 150bb, no rake preflop chart.",
+  "oop": "HJ",
+  "ip": "BTN",
+  "aggressor": "HJ",
+  "pot_type": "srp",
+  "family": "hj_vs_btn_srp",
+  "depth_bb": 150.0,
+  "spr": 22.69,
+  "bet_band": "deep",
+  "line": "HJ raises to 2.5bb, BTN calls",
+  "chart": "150bb, no rake",
+  "share": 0.01971,
+  "pot_bb": 6.5,
+  "stack_bb": 147.5,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s:0.999,A5s,A4s:0.999,A3s:0.994,A2s:0.311,AKo,KK,KQs,KJs,KTs,K9s,K8s:0.999,K7s:0.999,K6s:0.992,K5s:0.789,K4s:0.004,K3s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s:0.998,Q7s:0.386,Q6s:0.003,Q5s:0.001,AJo,KJo,QJo:0.999,JJ,JTs,J9s,J8s:0.996,J7s:0.006,ATo,KTo:0.999,QTo:0.987,JTo:0.337,TT,T9s,T8s:0.994,T7s:0.003,T6s:0.001,A9o:0.995,K9o:0.008,Q9o:0.001,99,98s:0.994,97s:0.001,A8o:0.005,88,87s:0.001,77,66,55:0.054",
+    "ip": "AJs:0.755,ATs:0.377,A9s:0.774,A8s:0.81,A7s:0.298,A6s:0.008,A5s:0.001,A4s:0.004,KQs,KJs:0.522,KTs:0.998,K9s:0.002,AQo:0.998,KQo:0.001,QJs:0.982,QTs:0.971,Q9s:0.007,AJo:0.996,JTs,J9s:0.288,ATo:0.174,TT:0.98,T9s:0.995,99:0.005,98s:0.001,88:0.004,77:0.999,66,55,44:0.994,33:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "89280d3639cf"
+}

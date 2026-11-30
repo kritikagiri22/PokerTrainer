@@ -1,0 +1,44 @@
+{
+  "id": "co_vs_utg_3bp_60bb",
+  "name": "CO vs UTG, 3-bet pot",
+  "description": "UTG raises to 2.5bb, CO 3-bets to 7.5bb, UTG calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "UTG",
+  "ip": "CO",
+  "aggressor": "CO",
+  "pot_type": "3bp",
+  "family": "co_vs_utg_3bp",
+  "depth_bb": 60.0,
+  "spr": 3.18,
+  "bet_band": "medium",
+  "line": "UTG raises to 2.5bb, CO 3-bets to 7.5bb, UTG calls",
+  "chart": "60bb, no rake",
+  "share": 0.00656,
+  "pot_bb": 16.5,
+  "stack_bb": 52.5,
+  "ranges": {
+    "oop": "AQs,AJs:0.999,ATs:0.996,KQs:0.003,KJs:0.001,AQo:0.495,JJ:0.182,TT:0.954,99:0.999,88:0.998,77:0.822,66:0.006",
+    "ip": "AA,AKs,AQs:0.006,AJs:0.004,ATs:0.005,A9s:0.357,A8s:0.09,A7s:0.014,A6s:0.004,A5s:0.728,A4s:0.039,A3s:0.008,A2s:0.004,AKo:0.925,KK,KJs:0.001,KTs:0.98,K9s:0.987,K8s:0.446,K7s:0.049,K6s:0.006,K5s:0.002,K4s:0.001,K3s:0.001,K2s:0.001,AQo:0.998,KQo:0.996,QQ,QTs:0.34,Q9s:0.006,AJo:0.892,KJo:0.27,JJ:0.617,KTo:0.001,TT:0.759,99:0.426"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}

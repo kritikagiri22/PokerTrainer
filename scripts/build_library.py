@@ -229,7 +229,9 @@ def estimate_seconds(spot, flop):
     try:
         out = subprocess.run([str(SOLVER), "--spot", str(spot["_path"]), "--flop", flop, "--count"],
                              capture_output=True, text=True, check=True).stdout
-        return max(5.0, json.loads(out)["memory_gb"] * SECONDS_PER_GB)
+        # Trees with overbets (the deep band) solve about 1.85 times slower per GB.
+        deep = 1.85 if "150%" in json.dumps(spot.get("bets", {})) else 1.0
+        return max(5.0, json.loads(out)["memory_gb"] * SECONDS_PER_GB * deep)
     except (subprocess.CalledProcessError, ValueError, KeyError):
         return 120.0
 

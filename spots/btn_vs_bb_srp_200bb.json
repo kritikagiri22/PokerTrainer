@@ -1,0 +1,44 @@
+{
+  "id": "btn_vs_bb_srp_200bb",
+  "name": "BTN vs BB, single-raised pot",
+  "description": "BTN raises to 2.5bb, BB calls. 200bb deep, no rake. Ranges from the 200bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "srp",
+  "family": "btn_vs_bb_srp",
+  "depth_bb": 200.0,
+  "spr": 35.91,
+  "bet_band": "deep",
+  "line": "BTN raises to 2.5bb, BB calls",
+  "chart": "200bb, no rake",
+  "share": 0.16727,
+  "pot_bb": 5.5,
+  "stack_bb": 197.5,
+  "ranges": {
+    "oop": "ATs:0.948,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,KJs:0.968,KTs:0.998,K9s:0.999,K8s:0.998,K7s:0.916,K6s:0.995,K5s:0.998,K4s,K3s:0.967,K2s:0.991,KQo:0.014,QJs:0.999,QTs,Q9s,Q8s,Q7s:0.971,Q6s,Q5s,Q4s,Q3s,Q2s,AJo:0.419,KJo:0.713,QJo:0.982,JTs,J9s,J8s,J7s,J6s,J5s,J4s,J3s,J2s,ATo,KTo:0.992,QTo:0.97,JTo:0.519,T9s,T8s,T7s,T6s,T5s,T4s,T3s:0.998,T2s:0.915,A9o,K9o:0.991,Q9o:0.946,J9o,T9o:0.174,98s,97s,96s,95s,94s,93s:0.991,A8o,K8o:0.909,Q8o:0.186,J8o:0.999,T8o:0.483,98o,87s,86s,85s,84s,A7o:0.997,K7o:0.013,T7o:0.001,97o:0.002,87o:0.998,77:0.001,76s,75s,74s,73s:0.997,A6o,66:0.002,65s,64s,63s,A5o,55:0.018,54s,53s,52s:0.997,A4o:0.998,44:0.685,43s,42s:0.874,33:0.747,22:0.079",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s:0.999,K4s:0.998,K3s:0.995,K2s:0.986,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s:0.999,Q6s:0.999,Q5s:0.997,Q4s:0.992,Q3s:0.962,Q2s:0.512,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s:0.999,J6s:0.997,J5s:0.991,J4s,J3s:0.476,J2s:0.012,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s:0.999,T5s,T4s:0.961,T3s:0.015,T2s:0.002,A9o,K9o:0.998,Q9o:0.998,J9o:0.997,T9o:0.996,99,98s,97s,96s,95s,94s:0.009,93s:0.002,92s:0.001,A8o,K8o:0.99,Q8o:0.959,J8o:0.806,T8o:0.866,98o,88,87s,86s,85s,84s:0.297,83s:0.001,A7o:0.998,K7o:0.628,T7o:0.001,97o:0.004,87o:0.007,77,76s,75s,74s,73s:0.002,A6o:0.901,K6o:0.009,66,65s,64s,63s:0.018,A5o:0.829,55,54s,53s:0.64,52s:0.001,A4o:0.004,44,43s:0.018,33,22:0.998"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%, 150%",
+      "ip": "66%, 150%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%, 150%",
+      "ip": "75%, 150%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "78a9f851fd0d"
+}

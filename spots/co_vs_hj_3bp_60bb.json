@@ -1,0 +1,44 @@
+{
+  "id": "co_vs_hj_3bp_60bb",
+  "name": "CO vs HJ, 3-bet pot",
+  "description": "HJ raises to 2.5bb, CO 3-bets to 7.5bb, HJ calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "HJ",
+  "ip": "CO",
+  "aggressor": "CO",
+  "pot_type": "3bp",
+  "family": "co_vs_hj_3bp",
+  "depth_bb": 60.0,
+  "spr": 3.18,
+  "bet_band": "medium",
+  "line": "HJ raises to 2.5bb, CO 3-bets to 7.5bb, HJ calls",
+  "chart": "60bb, no rake",
+  "share": 0.00755,
+  "pot_bb": 16.5,
+  "stack_bb": 52.5,
+  "ranges": {
+    "oop": "AQs:0.999,AJs:0.998,ATs:0.995,KQs:0.979,KJs:0.004,KTs:0.001,AQo:0.796,JJ:0.003,TT:0.017,99:0.998,88:0.998,77:0.674,66:0.321,55:0.004",
+    "ip": "AA,AKs:0.996,AQs:0.025,AJs:0.187,ATs:0.013,A9s:0.381,A8s:0.393,A7s:0.039,A6s:0.087,A5s:0.953,A4s:0.122,A3s:0.013,A2s:0.006,AKo,KK,KQs:0.001,KJs:0.001,KTs:0.504,K9s:0.976,K8s:0.3,K7s:0.074,K6s:0.027,K5s:0.005,K4s:0.003,K3s:0.002,K2s:0.002,AQo,KQo:0.989,QQ,QTs:0.003,Q9s:0.003,Q8s:0.001,AJo:0.991,KJo:0.973,QJo:0.001,JJ:0.996,JTs:0.869,ATo:0.005,KTo:0.006,TT:0.691,K9o:0.001,99:0.555,88:0.785,77:0.004"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}

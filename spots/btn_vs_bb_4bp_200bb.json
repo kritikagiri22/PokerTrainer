@@ -1,0 +1,44 @@
+{
+  "id": "btn_vs_bb_4bp_200bb",
+  "name": "BTN vs BB, 4-bet pot",
+  "description": "BTN raises to 2.5bb, BB 3-bets to 10bb, BTN 4-bets to 22bb, BB calls. 200bb deep, no rake. Ranges from the 200bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "4bp",
+  "family": "btn_vs_bb_4bp",
+  "depth_bb": 200.0,
+  "spr": 4.0,
+  "bet_band": "medium",
+  "line": "BTN raises to 2.5bb, BB 3-bets to 10bb, BTN 4-bets to 22bb, BB calls",
+  "chart": "200bb, no rake",
+  "share": 0.00239,
+  "pot_bb": 44.5,
+  "stack_bb": 178.0,
+  "ranges": {
+    "oop": "AQs,AJs,ATs:0.051,AQo:0.037,QQ:0.033,JJ:0.999,TT:0.481,99:0.996,88:0.999,77:0.999,66:0.997,55:0.979",
+    "ip": "AA,AKs,A7s:0.001,A6s:0.001,A5s:0.011,A4s:0.32,A3s:0.918,A2s:0.109,AKo,KK,K8s:0.003,K7s:0.021,K6s:0.036,K5s:0.003,K4s:0.001,AQo:0.962,KQo:0.985,QQ,AJo:0.418,KJo:0.571,QJo:0.074,JJ,ATo:0.049,KTo:0.378,QTo:0.002,TT:0.996"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "78a9f851fd0d"
+}

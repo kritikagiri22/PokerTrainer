@@ -1,0 +1,44 @@
+{
+  "id": "utg_vs_sb_srp_60bb",
+  "name": "UTG vs SB, single-raised pot",
+  "description": "UTG raises to 2.5bb, SB calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "UTG",
+  "aggressor": "UTG",
+  "pot_type": "srp",
+  "family": "utg_vs_sb_srp",
+  "depth_bb": 60.0,
+  "spr": 9.58,
+  "bet_band": "high",
+  "line": "UTG raises to 2.5bb, SB calls",
+  "chart": "60bb, no rake",
+  "share": 0.00743,
+  "pot_bb": 6.0,
+  "stack_bb": 57.5,
+  "ranges": {
+    "oop": "AQs:0.092,AJs:0.999,ATs:0.911,A9s:0.001,KQs:0.905,KJs:0.015,KTs:0.001,QJs:0.998,QTs:0.018,JJ:0.001,JTs:0.039,TT:0.013,99:0.448,88,77,66:0.001",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s:0.988,A6s:0.073,A5s:0.999,A4s:0.274,A3s:0.001,AKo,KK,KQs,KJs,KTs,K9s,K8s:0.997,K7s:0.669,K6s:0.01,K5s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s:0.998,Q8s:0.244,AJo,KJo,QJo:0.997,JJ,JTs,J9s:0.992,J8s:0.002,ATo:0.998,KTo:0.999,QTo:0.004,JTo:0.001,TT,T9s:0.935,T8s:0.001,K9o:0.001,99,88,77,66:0.27"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}

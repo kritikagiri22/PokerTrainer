@@ -1,0 +1,44 @@
+{
+  "id": "bb_vs_btn_3bp_80bb",
+  "name": "BB vs BTN, 3-bet pot",
+  "description": "BTN raises to 2.5bb, BB 3-bets to 10bb, BTN calls. 80bb deep, no rake. Ranges from the 80bb, no rake preflop chart.",
+  "oop": "BB",
+  "ip": "BTN",
+  "aggressor": "BB",
+  "pot_type": "3bp",
+  "family": "bb_vs_btn_3bp",
+  "depth_bb": 80.0,
+  "spr": 3.41,
+  "bet_band": "medium",
+  "line": "BTN raises to 2.5bb, BB 3-bets to 10bb, BTN calls",
+  "chart": "80bb, no rake",
+  "share": 0.02392,
+  "pot_bb": 20.5,
+  "stack_bb": 70.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s:0.002,A8s:0.243,A5s:0.908,A4s:0.974,A3s:0.029,A2s:0.005,AKo,KK,KQs,KJs:0.048,KTs:0.001,K6s:0.001,K5s:0.001,K4s:0.325,K3s:0.37,K2s:0.008,AQo,KQo:0.999,QQ,QJs:0.006,QTs:0.001,Q8s:0.001,Q7s:0.003,Q4s:0.004,Q3s:0.002,Q2s:0.002,AJo:0.999,KJo:0.003,QJo:0.475,JJ,JTs:0.005,J8s:0.001,ATo:0.832,KTo:0.022,QTo:0.379,JTo:0.989,TT,T8s:0.003,T7s:0.002,K9o:0.737,Q9o:0.458,J9o:0.065,T9o:0.844,99,K8o:0.076,Q8o:0.278,J8o:0.021,T8o:0.531,98o:0.006,88,K7o:0.107,77,66,A5o:0.001,55:0.824,A4o:0.001,A3o:0.002",
+    "ip": "AQs:0.011,AJs,ATs,A9s,A8s,A7s,A6s:0.999,A5s,A4s,A3s:0.999,A2s:0.999,KQs,KJs:0.997,KTs,K9s,K8s:0.989,K7s:0.067,AQo:0.163,KQo:0.309,QJs:0.994,QTs,Q9s:0.999,Q8s:0.044,AJo:0.999,KJo:0.015,JTs,J9s:0.999,J8s:0.731,ATo:0.662,TT:0.001,T9s,T8s:0.296,99:0.939,98s:0.996,88:0.765,87s:0.798,77:0.692,76s:0.031,66:0.996,55,44,33:0.998,22:0.725"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 66%",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1241d33bd5cb"
+}

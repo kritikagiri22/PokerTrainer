@@ -1,0 +1,44 @@
+{
+  "id": "sb_vs_co_3bp_60bb",
+  "name": "SB vs CO, 3-bet pot",
+  "description": "CO raises to 2.5bb, SB 3-bets to 10bb, CO calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "CO",
+  "aggressor": "SB",
+  "pot_type": "3bp",
+  "family": "sb_vs_co_3bp",
+  "depth_bb": 60.0,
+  "spr": 2.38,
+  "bet_band": "low",
+  "line": "CO raises to 2.5bb, SB 3-bets to 10bb, CO calls",
+  "chart": "60bb, no rake",
+  "share": 0.0108,
+  "pot_bb": 21.0,
+  "stack_bb": 50.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs:0.002,ATs:0.004,A9s:0.004,A8s:0.982,A7s:0.164,A6s:0.015,A5s:0.431,A4s:0.003,AKo,KK,KQs:0.001,KJs:0.001,KTs:0.03,K9s:0.903,K8s:0.008,K7s:0.001,AQo:0.946,KQo,QQ,QTs:0.858,Q9s:0.92,AJo,KJo:0.998,QJo:0.073,JJ,JTs:0.506,J9s:0.002,ATo:0.998,KTo:0.329,QTo:0.093,TT,T9s:0.124,T8s:0.004,99:0.679,88:0.996,77:0.312",
+    "ip": "AQs,AJs,ATs,A9s:0.997,A8s:0.002,KQs,KJs:0.796,KTs:0.189,AQo:0.17,QJs:0.001,QTs:0.396,AJo:0.757,JTs:0.823,T9s:0.047,99:0.965,88,77,66,55:0.999,44:0.645,33:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "btn_vs_hj_3bp_80bb",
+  "name": "BTN vs HJ, 3-bet pot",
+  "description": "HJ raises to 2.5bb, BTN 3-bets to 7.5bb, HJ calls. 80bb deep, no rake. Ranges from the 80bb, no rake preflop chart.",
+  "oop": "HJ",
+  "ip": "BTN",
+  "aggressor": "BTN",
+  "pot_type": "3bp",
+  "family": "btn_vs_hj_3bp",
+  "depth_bb": 80.0,
+  "spr": 4.39,
+  "bet_band": "medium",
+  "line": "HJ raises to 2.5bb, BTN 3-bets to 7.5bb, HJ calls",
+  "chart": "80bb, no rake",
+  "share": 0.00469,
+  "pot_bb": 16.5,
+  "stack_bb": 72.5,
+  "ranges": {
+    "oop": "AQs,AJs:0.998,ATs:0.28,A5s:0.069,KQs:0.001,AQo:0.001,QQ:0.001,JJ:0.061,TT:0.667,99,88:0.373,77:0.378,66:0.899,55:0.105",
+    "ip": "AA,AKs,AQs:0.999,AJs:0.498,A9s:0.002,A8s:0.029,A7s:0.013,A6s:0.007,A5s:0.996,A4s:0.816,A3s:0.512,A2s:0.318,AKo,KK,KQs:0.028,KJs:0.705,KTs:0.001,K9s:0.987,K8s:0.137,K7s:0.102,K6s:0.011,K5s:0.003,K4s:0.003,K3s:0.003,K2s:0.002,AQo:0.585,KQo:0.997,QQ,QTs:0.004,Q9s:0.006,AJo:0.986,KJo:0.981,JJ:0.999,ATo:0.001,KTo:0.529,TT:0.997,K9o:0.001,99:0.707,88:0.003,77:0.034"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "1241d33bd5cb"
+}

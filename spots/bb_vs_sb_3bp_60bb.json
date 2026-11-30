@@ -1,0 +1,44 @@
+{
+  "id": "bb_vs_sb_3bp_60bb",
+  "name": "BB vs SB, 3-bet pot",
+  "description": "SB raises to 3bb, BB 3-bets to 9bb, SB calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BB",
+  "aggressor": "BB",
+  "pot_type": "3bp",
+  "family": "bb_vs_sb_3bp",
+  "depth_bb": 60.0,
+  "spr": 2.83,
+  "bet_band": "medium",
+  "line": "SB raises to 3bb, BB 3-bets to 9bb, SB calls",
+  "chart": "60bb, no rake",
+  "share": 0.02386,
+  "pot_bb": 18.0,
+  "stack_bb": 51.0,
+  "ranges": {
+    "oop": "ATs:0.999,A9s,A8s,A7s,A6s:0.999,A5s,A4s:0.994,A3s:0.865,A2s:0.261,KQs:0.008,KJs:0.999,KTs:0.984,K9s:0.998,K8s:0.998,K7s:0.995,K6s:0.735,K5s:0.009,K4s:0.001,KQo:0.006,QJs:0.983,QTs:0.9,Q9s:0.995,Q8s:0.997,Q7s:0.007,Q6s:0.002,Q5s:0.001,KJo:0.983,QJo:0.929,JTs:0.03,J9s:0.905,J8s:0.996,J7s:0.017,ATo:0.997,KTo:0.409,QTo:0.153,JTo:0.008,T9s:0.192,T8s:0.996,T7s:0.601,T6s:0.001,A9o:0.377,K9o:0.001,T9o:0.001,98s:0.998,97s:0.993,96s:0.002,A8o:0.001,87s:0.997,86s:0.102,77:0.004,76s:0.681,66:0.999,65s:0.007,55,44:0.988,33:0.409,22:0.088",
+    "ip": "AA,AKs,AQs,AJs,ATs,A6s:0.001,A4s:0.001,A3s:0.011,A2s:0.979,AKo,KK,KQs,KJs:0.003,K4s:0.001,K3s:0.002,K2s:0.04,AQo,KQo:0.686,QQ,Q3s:0.001,Q2s:0.397,AJo,KJo:0.269,QJo:0.001,JJ,J3s:0.001,J2s:0.079,ATo:0.997,KTo:0.001,QTo:0.001,TT,T2s:0.001,A9o:0.266,K9o:0.001,Q9o:0.001,99,A8o:0.525,K8o:0.004,Q8o:0.002,88,A7o:0.998,K7o:0.54,Q7o:0.951,J7o:0.125,77,72s:0.001,A6o:0.999,K6o:0.62,Q6o:0.978,J6o:0.004,T6o:0.002,96o:0.001,66:0.985,A5o:0.999,K5o:0.78,Q5o:0.278,75o:0.003,55:0.001,A4o,K4o:0.416,Q4o:0.004,A3o,K3o:0.013,A2o,K2o:0.001"
+  },
+  "bets": {
+    "flop": {
+      "oop": "",
+      "ip": "33%, 66%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}

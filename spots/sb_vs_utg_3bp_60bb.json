@@ -1,0 +1,44 @@
+{
+  "id": "sb_vs_utg_3bp_60bb",
+  "name": "SB vs UTG, 3-bet pot",
+  "description": "UTG raises to 2.5bb, SB 3-bets to 10bb, UTG calls. 60bb deep, no rake. Ranges from the 60bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "UTG",
+  "aggressor": "SB",
+  "pot_type": "3bp",
+  "family": "sb_vs_utg_3bp",
+  "depth_bb": 60.0,
+  "spr": 2.38,
+  "bet_band": "low",
+  "line": "UTG raises to 2.5bb, SB 3-bets to 10bb, UTG calls",
+  "chart": "60bb, no rake",
+  "share": 0.00679,
+  "pot_bb": 21.0,
+  "stack_bb": 50.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs:0.908,AJs:0.001,ATs:0.089,A9s:0.993,A8s:0.621,A7s:0.002,A5s:0.002,A4s:0.001,AKo:0.997,KK,KQs:0.095,KJs:0.985,KTs:0.999,K9s:0.998,K8s:0.003,K7s:0.001,AQo:0.999,KQo:0.998,QQ:0.999,QJs:0.002,QTs:0.032,AJo:0.631,KJo:0.001,JJ:0.999,TT:0.987,99:0.552",
+    "ip": "AQs,AJs,ATs,KQs:0.999,KJs:0.001,AQo:0.506,QQ:0.001,JJ:0.684,TT,99,88,77:0.833,66:0.003"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%",
+      "ip": "33%",
+      "raise": "a"
+    },
+    "turn": {
+      "oop": "50%",
+      "ip": "50%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "a",
+      "ip": "a",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  },
+  "chart_hash": "7f0797a29a45"
+}
