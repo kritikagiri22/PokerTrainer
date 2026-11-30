@@ -1,24 +1,3 @@
-import { initStudy, openInStudy } from "./study.js";
-import { initDrill, openDrill, refreshDrill } from "./drill.js";
-import { initExplorer } from "./explorerview.js";
-import { initMultiway, prefillMultiway } from "./multiway.js";
-import { initReports } from "./reports.js";
-import { initSolver, prefillSolver, openSolverAt, refreshSolver, solveSpotAt } from "./solver.js";
-import { initPreflopSolver, openPreflopAt } from "./pfsolver.js";
-import { initSimplify } from "./simplifyview.js";
-import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
-import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
-import { initBankroll, refreshBankroll } from "./bankrollview.js";
-import { initVariance, refreshVariance } from "./varianceview.js";
-import { initOpponents, refreshOpponents } from "./opponentsview.js";
-import { initPlay } from "./playview.js";
-import { initPlan, refreshPlan } from "./planview.js";
-import { initSheets } from "./cheatsheetview.js";
-import { initRangeBuilder } from "./rangebuilderview.js";
-import { initDepths } from "./depthview.js";
-import { initExploits, refreshExploits } from "./exploitview.js";
-import { initLive, refreshLive } from "./liveview.js";
-import { initHome, refreshHome } from "./homeview.js";
 import { GROUPS, VIEWS, HOME, groupOf, groupTarget, startView, titleOf, viewFromHash } from "./nav.js";
 
 // ---- The header and the views, from nav.js -------------------------------------------------------
@@ -78,17 +57,17 @@ const started = {};
 // each time they're opened again.
 const refreshers = {
   // The Solver and the Drill share the solve on pt-server.
-  solver: () => refreshSolver(views.solver),
-  drill: () => refreshDrill(),
-  home: () => refreshHome(),
-  progress: () => refreshProgress(),
-  plan: () => refreshPlan(),
-  hands: () => refreshHands(),
-  live: () => refreshLive(),
-  bankroll: () => refreshBankroll(),
-  exploits: () => refreshExploits(),
-  variance: () => refreshVariance(),
-  opponents: () => refreshOpponents(),
+  solver: (m) => m.refreshSolver(views.solver),
+  drill: (m) => m.refreshDrill(),
+  home: (m) => m.refreshHome(),
+  progress: (m) => m.refreshProgress(),
+  plan: (m) => m.refreshPlan(),
+  hands: (m) => m.refreshHands(),
+  live: (m) => m.refreshLive(),
+  bankroll: (m) => m.refreshBankroll(),
+  exploits: (m) => m.refreshExploits(),
+  variance: (m) => m.refreshVariance(),
+  opponents: (m) => m.refreshOpponents(),
 };
 
 /**
@@ -118,11 +97,15 @@ function show(name, { refresh = true, push = true } = {}) {
   if (changed) scrollTo({ top: 0 });
   if (!started[name]) {
     started[name] = start(name).catch((e) => {
-      views[name].innerHTML = `<p class="panel error">${e.message}</p>`;
+      // Most often the tab's code couldn't be downloaded (a phone that lost its connection):
+      // it's tried again the next time the tab is opened.
+      delete started[name];
+      const text = String(e?.message || e).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+      views[name].innerHTML = `<p class="panel error">Couldn't open this tab (${text}). Check your connection and open it again.</p>`;
     });
     return started[name];
   }
-  if (refresh && refreshers[name]) return started[name].then(() => refreshers[name]());
+  if (refresh && refreshers[name]) return started[name].then((m) => m && refreshers[name](m));
   return started[name];
 }
 
@@ -146,23 +129,57 @@ const follow = () => {
 addEventListener("popstate", follow);
 addEventListener("hashchange", follow);
 
+// ---- Each tab's code ------------------------------------------------------------------------------------
+
+// A tab's code is loaded the first time it opens, so the first screen only waits for its own
+// (on a phone, the whole app's code took seconds to load and compile before anything showed).
+const CODE = {
+  home: () => import("./homeview.js"),
+  drill: () => import("./drill.js"),
+  play: () => import("./playview.js"),
+  live: () => import("./liveview.js"),
+  study: () => import("./study.js"),
+  reports: () => import("./reports.js"),
+  depths: () => import("./depthview.js"),
+  simplify: () => import("./simplifyview.js"),
+  sheets: () => import("./cheatsheetview.js"),
+  builder: () => import("./rangebuilderview.js"),
+  pfsolver: () => import("./pfsolver.js"),
+  solver: () => import("./solver.js"),
+  multiway: () => import("./multiway.js"),
+  ranges: () => import("./explorerview.js"),
+  hands: () => import("./handsview.js"),
+  exploits: () => import("./exploitview.js"),
+  opponents: () => import("./opponentsview.js"),
+  progress: () => import("./progressview.js"),
+  plan: () => import("./planview.js"),
+  bankroll: () => import("./bankrollview.js"),
+  variance: () => import("./varianceview.js"),
+};
+
+/** Opens a tab and hands back its code, once the tab is ready. */
+async function open(name, opts) {
+  await show(name, opts);
+  return CODE[name]();
+}
+
 // ---- Links between tabs ------------------------------------------------------------------------------
 
 async function openStudy(spot, flop, path, cls, mode) {
-  await show("study");
-  await openInStudy(views.study, spot, flop, path, cls, mode);
+  const m = await open("study");
+  await m.openInStudy(views.study, spot, flop, path, cls, mode);
 }
 
 /** Opens a pot from the preflop solver in the postflop Solver, ready for a board. */
 async function openSolver(spot) {
-  await show("solver");
-  prefillSolver(views.solver, spot);
+  const m = await open("solver");
+  m.prefillSolver(views.solver, spot);
 }
 
 /** Solves a spot on a board in the postflop Solver, from the Library tab. */
 async function solveInSolver(spot, board) {
-  await show("solver", { refresh: false });
-  solveSpotAt(views.solver, spot, board);
+  const m = await open("solver", { refresh: false });
+  m.solveSpotAt(views.solver, spot, board);
 }
 
 /** Opens a heads-up pot from the range explorer in the postflop Solver, with its board. */
@@ -174,61 +191,68 @@ async function openSolverBoard(spot, board) {
 
 /** Opens a three-way pot from the preflop solver in the Multiway solver, ready for a board. */
 async function openMultiway(spot) {
-  await show("multiway");
-  prefillMultiway(views.multiway, spot);
+  const m = await open("multiway");
+  m.prefillMultiway(views.multiway, spot);
 }
 
 /** Opens a decision of the solve on pt-server in the postflop Solver, from the Drill. */
 async function openSolverNode({ path, solution, cls }) {
-  await show("solver");
-  openSolverAt(views.solver, path, solution, cls);
+  const m = await open("solver");
+  m.openSolverAt(views.solver, path, solution, cls);
 }
 
 /** Opens a decision of a preflop chart in the Preflop solver, from the Drill. */
 async function openPreflop({ pack, history, cls }) {
-  await show("pfsolver");
-  await openPreflopAt(views.pfsolver, pack, history, cls);
+  const m = await open("pfsolver");
+  await m.openPreflopAt(views.pfsolver, pack, history, cls);
 }
 
 /** Shows one of your imported hands in the Hands tab, from the Drill. */
 async function showHand(key) {
-  await show("hands", { refresh: false });
-  await openHand(key);
+  const m = await open("hands", { refresh: false });
+  await m.openHand(key);
 }
 
 /** Drills a spot picked in one of the solver tabs. */
 async function drill(spec) {
   const shown = show("drill", { refresh: false }); // openDrill deals for the spec anyway
-  openDrill(spec);
+  (await CODE.drill()).openDrill(spec);
   await shown;
 }
 
-function start(name) {
-  if (name === "home") return initHome(views.home, { onDrill: drill, onShow: (view) => show(view) });
-  if (name === "builder") return initRangeBuilder(views.builder, { onOpenPreflop: openPreflop, onDrill: drill });
-  if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
-  if (name === "sheets") return initSheets(views.sheets);
-  if (name === "plan") return initPlan(views.plan, { onDrill: drill, onShow: (view) => show(view) });
-  if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
-  if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
-  if (name === "solver") return initSolver(views.solver, { onDrill: drill });
-  if (name === "multiway") return initMultiway(views.multiway);
-  if (name === "pfsolver") return initPreflopSolver(views.pfsolver, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
-  if (name === "depths") return initDepths(views.depths, { onOpenStudy: (spot, flop) => openStudy(spot, flop) });
-  if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
-  if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
-  if (name === "progress") return initProgress(views.progress, { onDrill: drill });
-  if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand, onOpenVariance: () => show("variance") });
-  if (name === "variance") return initVariance(views.variance, { onOpenBankroll: () => show("bankroll") });
-  if (name === "exploits") return initExploits(views.exploits, { onDrill: drill, onOpenHand: showHand, onSolve: solveInSolver });
-  if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
-  if (name === "live") return initLive(views.live, { onOpenHand: showHand });
-  if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
-  return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
-}
+const onShow = (view) => show(view);
 
-// Your imported hands also show on the Progress tab.
-addProgressPanel(handsProgressPanel({ onOpen: () => show("hands"), refresh: refreshProgress }));
+/** Loads a tab's code and draws the tab. Resolves to the tab's module. */
+async function start(name) {
+  const m = await CODE[name]();
+  const v = views[name];
+  if (name === "home") await m.initHome(v, { onDrill: drill, onShow });
+  else if (name === "builder") await m.initRangeBuilder(v, { onOpenPreflop: openPreflop, onDrill: drill });
+  else if (name === "play") await m.initPlay(v, { onOpenProgress: () => show("progress") });
+  else if (name === "sheets") await m.initSheets(v);
+  else if (name === "plan") await m.initPlan(v, { onDrill: drill, onShow });
+  else if (name === "study") await m.initStudy(v, { onOpenSolver: solveInSolver });
+  else if (name === "ranges") await m.initExplorer(v, { onOpenSolver: openSolverBoard });
+  else if (name === "solver") await m.initSolver(v, { onDrill: drill });
+  else if (name === "multiway") await m.initMultiway(v);
+  else if (name === "pfsolver") await m.initPreflopSolver(v, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
+  else if (name === "depths") await m.initDepths(v, { onOpenStudy: (spot, flop) => openStudy(spot, flop) });
+  else if (name === "reports") await m.initReports(v, { onOpenStudy: openStudy });
+  else if (name === "simplify") await m.initSimplify(v, { onOpenStudy: openStudy });
+  else if (name === "progress") {
+    // Your imported hands also show on the Progress tab.
+    const hands = await CODE.hands();
+    m.addProgressPanel(hands.handsProgressPanel({ onOpen: () => show("hands"), refresh: m.refreshProgress }));
+    await m.initProgress(v, { onDrill: drill });
+  } else if (name === "bankroll") await m.initBankroll(v, { onDrill: drill, onOpenHand: showHand, onOpenVariance: () => show("variance") });
+  else if (name === "variance") await m.initVariance(v, { onOpenBankroll: () => show("bankroll") });
+  else if (name === "exploits") await m.initExploits(v, { onDrill: drill, onOpenHand: showHand, onSolve: solveInSolver });
+  else if (name === "opponents") await m.initOpponents(v, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
+  else if (name === "live") await m.initLive(v, { onOpenHand: showHand });
+  else if (name === "hands") await m.initHands(v, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
+  else await m.initDrill(v, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
+  return m;
+}
 
 // ---- Wide tables ----------------------------------------------------------------------------------------
 

@@ -6,7 +6,6 @@ import * as P from "./progress.js";
 import * as PL from "./plan.js";
 import * as R from "./review.js";
 import { GROUPS, VIEWS } from "./nav.js";
-import { loadLive } from "./live.js";
 import { profileById } from "./profiles.js";
 
 const ui = { root: null, hooks: {}, hands: [], handCount: 0, handsLoaded: false, extra: [] };
@@ -64,7 +63,7 @@ function model() {
     reviews: R.loadReviews(),
     hands: ui.hands,
     handCount: ui.handCount,
-    live: loadLive(),
+    live: H.loadLiveSession(),
     name: typeName,
   });
 }

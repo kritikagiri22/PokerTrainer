@@ -12,7 +12,7 @@
 // strategy can win back more than that; in the Postflop solver you can lock the simple
 // strategy and solve again to see how much.
 //
-// No DOM here: the Study, Postflop solver and Simplify tabs draw the results, and the tests in
+// No DOM here: the Library, Postflop solver and Simplify tabs draw the results, and the tests in
 // tests/ run it on the solved library.
 
 import { splitCards } from "./cards.js";
@@ -785,4 +785,50 @@ function oneLine(action, actions, present) {
 function bestOne(levels) {
   const ones = levels.filter((l) => l.kind === "one").sort((a, b) => a.loss - b.loss);
   return levels.filter((l) => l.kind !== "one" || l === ones[0]);
+}
+
+// ---- One decision on many flops ------------------------------------------------------------
+
+/**
+ * A library decision with its hands packed into one typed array and without its links to the
+ * rest of the tree, for keeping a decision of many flops at once: rows of small arrays take
+ * several times the memory. `unpackDecision` gives the decision back with the same rows.
+ */
+export function packDecision(node) {
+  const { hands, children: _c, turns: _t, ...meta } = node;
+  const k = node.actions.length;
+  const w = 2 + 2 * k; // reach, a strategy and an EV per action, equity
+  let m = 0;
+  for (const row of hands) if (row) m++;
+  const at = new Uint16Array(m);
+  const data = new Float32Array(m * w).fill(NaN);
+  let j = 0;
+  hands.forEach((row, i) => {
+    if (!row) return;
+    at[j] = i;
+    for (let x = 0; x < Math.min(row.length, w); x++) data[j * w + x] = row[x];
+    j++;
+  });
+  return { ...meta, size: hands.length, at, data };
+}
+
+// The library's rows are rounded when they're read (data.js): reach and strategy to 1e-4, EV to
+// 0.01 and equity to 0.001. Rounding the packed floats the same way gives back the same numbers.
+const roundTo = (x, d) => Math.round(x * d) / d;
+
+/** A decision `packDecision` packed, with its rows again: [reach, strat×k, ev×k, eq] or null. */
+export function unpackDecision(packed) {
+  const { size, at, data, ...meta } = packed;
+  const k = meta.actions.length;
+  const w = 2 + 2 * k;
+  const hands = new Array(size).fill(null);
+  for (let j = 0; j < at.length; j++) {
+    const o = j * w;
+    const row = [roundTo(data[o], 1e4)];
+    for (let a = 1; a <= k; a++) row.push(roundTo(data[o + a], 1e4));
+    for (let a = 1 + k; a <= 2 * k; a++) row.push(roundTo(data[o + a], 100));
+    if (!Number.isNaN(data[o + w - 1])) row.push(roundTo(data[o + w - 1], 1000));
+    hands[at[j]] = row;
+  }
+  return { ...meta, hands };
 }

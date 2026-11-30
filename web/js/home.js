@@ -84,6 +84,20 @@ export function homeModel({ drill = { log: [], daily: {} }, planStore = null, re
   };
 }
 
+/**
+ * The live session that's running, if one is: {active} as live.js loadLive keeps it, read here
+ * without loading the Live tab's code.
+ */
+export function loadLiveSession(storage = globalThis.localStorage) {
+  try {
+    const d = JSON.parse(storage?.getItem("pokertrainer.live.v1") || "null"); // live.js STORE
+    const a = d?.active;
+    return { active: a && typeof a === "object" && a.bb > 0 && Array.isArray(a.buyins) ? a : null };
+  } catch {
+    return { active: null };
+  }
+}
+
 /** "Good morning", "Good afternoon" or "Good evening", by the hour. */
 export function greeting(now = Date.now()) {
   const h = new Date(now).getHours();

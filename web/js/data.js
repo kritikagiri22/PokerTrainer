@@ -13,6 +13,9 @@ import { canonicalFlop, invertMap, renameSuits, orderCombo, nearestFlop } from "
 const LIBRARY = "data/library";
 export const HOSTED_LIBRARY = "https://raw.githubusercontent.com/poshakpathak/pokertrainer/library-data";
 let indexPromise;
+// Decoded flops kept in memory, the most recently used last. A decoded flop takes 1 to 2 MB, so
+// keeping every one a long Drill or Play session dealt grew past what a phone can spare.
+const SOLUTIONS_KEPT = 8;
 const solutionCache = new Map();
 const spotBase = new Map(); // spot id -> where its files are
 
@@ -86,21 +89,33 @@ export function hasFlop(spot, flop) {
 /**
  * A solved flop, as a tree of decision nodes. `flop` can be in any suits: the canonical solve is
  * read and its suits renamed to match. Rejects if that flop isn't solved for the spot.
+ *
+ * The last few flops are kept in memory. `keep: false` reads a flop without keeping it (or
+ * pushing the others out), for tabs that go through many flops at once.
  */
-export function loadSolution(spotId, flop) {
+export function loadSolution(spotId, flop, { keep = true } = {}) {
   const key = `${spotId}/${flop}`;
-  if (!solutionCache.has(key)) {
-    const { canon, map } = canonicalFlop(flop);
-    const raw = loadPacked(spotId, canon).then((sol) => {
-      const back = invertMap(map);
-      const renamed = canon === flop ? sol : renameSolution(sol, back, flop);
-      renamed.canon = { flop: canon, toCanon: map, fromCanon: back };
-      return prepareSolution(renamed);
-    });
+  const have = solutionCache.get(key);
+  if (have) {
+    if (keep) {
+      solutionCache.delete(key);
+      solutionCache.set(key, have);
+    }
+    return have;
+  }
+  const { canon, map } = canonicalFlop(flop);
+  const raw = loadPacked(spotId, canon).then((sol) => {
+    const back = invertMap(map);
+    const renamed = canon === flop ? sol : renameSolution(sol, back, flop);
+    renamed.canon = { flop: canon, toCanon: map, fromCanon: back };
+    return prepareSolution(renamed);
+  });
+  if (keep) {
     solutionCache.set(key, raw);
     raw.catch(() => solutionCache.delete(key));
+    while (solutionCache.size > SOLUTIONS_KEPT) solutionCache.delete(solutionCache.keys().next().value);
   }
-  return solutionCache.get(key);
+  return raw;
 }
 
 /** A spot's strategy summaries for every solved flop (the Reports tab). */

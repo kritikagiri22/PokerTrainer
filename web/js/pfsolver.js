@@ -10,6 +10,7 @@ import {
 } from "./pfpack.js";
 import { wireRakePreset } from "./rake.js";
 import { loadCharts, loadStakes } from "./handdata.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 
 const state = {
   packs: [],
@@ -57,8 +58,7 @@ export async function initPreflopSolver(root, { onOpenSolver, onOpenMultiway, on
   state.onOpenSolver = onOpenSolver;
   state.onOpenMultiway = onOpenMultiway;
   state.onDrill = onDrill;
-  const index = await fetch("data/preflop/index.json").then((r) => (r.ok ? r.json() : { packs: [] })).catch(() => ({ packs: [] }));
-  state.packs = index.packs || [];
+  state.packs = await loadPackIndex();
   state.server = await api("status").catch(() => null);
 
   root.innerHTML = `
@@ -132,7 +132,7 @@ async function loadSource(root, id, history = []) {
       state.pack = await fetch("api/preflop/solution").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
     } else {
       const meta = state.packs.find((p) => p.id === id);
-      state.pack = await fetch(`data/preflop/${meta.file}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${meta.file}: HTTP ${r.status}`))));
+      state.pack = await loadPackFile(meta.file);
     }
   } catch (e) {
     main.innerHTML = `<p class="error">Couldn't load the solution: ${esc(e.message)}</p>`;

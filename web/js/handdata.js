@@ -6,6 +6,7 @@ import * as store from "./handstore.js";
 import * as H from "./hands.js";
 import { parseHands } from "./hhparse.js";
 import { measureRake, stakeKey } from "./rake.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 
 const SETTINGS = "pokertrainer.hands.v1";
 const ANALYSIS = { accuracy: 1.0, max_iters: 300 }; // % of the pot, iterations
@@ -17,11 +18,9 @@ const listeners = new Set();
 
 /** The bundled preflop charts, loaded: [{id, name, description, pack}]. */
 export function loadCharts() {
-  chartsPromise ??= fetch("data/preflop/index.json")
-    .then((r) => (r.ok ? r.json() : { packs: [] }))
-    .then((index) => Promise.all((index.packs || []).map((p) => fetch(`data/preflop/${p.file}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((pack) => pack && { id: p.id, name: p.name, description: p.description, pack })
+  chartsPromise ??= loadPackIndex()
+    .then((packs) => Promise.all(packs.map((p) => loadPackFile(p.file)
+      .then((pack) => ({ id: p.id, name: p.name, description: p.description, pack }))
       .catch(() => null))))
     .then((list) => list.filter(Boolean))
     .catch(() => []);
@@ -76,7 +75,10 @@ export function loadRows() {
   const setting = chartSetting();
   if (!rowsPromise || rowsChart !== setting) {
     rowsChart = setting;
-    rowsPromise = Promise.all([loadCharts(), store.loadHands(), store.loadAnalyses()]).then(([charts, hands, analyses]) => {
+    // With no hands there's nothing to grade, so the charts (megabytes of JSON) aren't read.
+    rowsPromise = Promise.all([store.loadHands(), store.loadAnalyses()]).then(async ([hands, analyses]) => {
+      if (!hands.length) return [];
+      const charts = await loadCharts();
       const byKey = new Map(analyses.map((a) => [a.key, a]));
       const stakes = new Map(measureRake(hands).map((s) => [s.key, s]));
       return hands.sort((a, b) => b.t - a.t).map((h) => gradeRow(h, charts, setting, byKey.get(h.key), stakes.get(stakeKey(h))));
