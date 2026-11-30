@@ -955,3 +955,12 @@ label.sp-day input { width: auto; margin: 0; }
 .vr-k.run { height: 0; border-top: 1px solid var(--muted); border-radius: 0; }
 .vr-k.broke { height: 0; border-top: 2px dashed var(--bad); border-radius: 0; }
 .vr-k.med { height: 0; border-top: 2px solid var(--accent); border-radius: 0; }
+/* Reports: by texture and all spots */
+table.report.aggregate tbody tr { cursor: default; }
+table.report.aggregate tbody tr[data-spot] { cursor: pointer; }
+table.report.aggregate th { cursor: default; }
+table.report.aggregate tr.total td { border-top: 2px solid var(--line); font-weight: 600; }
+table.report.aggregate tr.groupname td { color: var(--muted); font-size: 12px; font-weight: 600; background: var(--bg); }
+table.report td.heat { text-align: right; background: color-mix(in srgb, var(--accent) calc(var(--heat, 0) * 45%), transparent); }
+.rp-notes { margin: 12px 0 0; font-size: 13px; }
+.reports .controls [hidden] { display: none; }
