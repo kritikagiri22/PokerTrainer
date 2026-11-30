@@ -62,6 +62,9 @@ It has three parts:
      card, dry to wet, suits, pairs or straights: each group's action mix, how often and how big
      the bets are, equity and EV. **All spots** puts the preflop raiser's c-bet in every spot side
      by side, by the same groups, as a heat map of how often they c-bet, how big, or their EV.
+   - **Stack depth** shows one spot at every depth the library has, from 40bb to 260bb, side by
+     side: how often and how big the c-bet is, how the defender answers it, equity, EV and the
+     ranges, with the main changes written out (see [Stack depth](#stack-depth)).
    - **Simplify** turns the solver's play at one decision into a few rules you can use at the
      table (one bet size, and bet, check or mix by hand type), per board texture across every
      solved flop, and shows how much EV the rules give up. The **Simple** tab in Study and the
@@ -641,6 +644,32 @@ warning that their numbers are rough.
 strategy** on the Simple tab saves a lock (see [Node locking](#node-locking)) with every combo
 on its rule. Click **Solve with this lock**, and the Locks panel shows each player's EV for the
 whole hand, GTO against the solve where the other player adjusts to your rules.
+
+## Stack depth
+
+The **Stack depth** tab shows how one spot changes from 40bb to 260bb. Pick a spot (BTN vs BB in
+a single-raised pot, CO vs BTN in a 3-bet pot, and so on) and the page reads every depth of it
+from the solution library.
+
+- **The depth strip**: 40, 60, 80, 100, 150, 200 and 260bb, each marked solved (with how many
+  flops), not solved yet, or not in the library. Depths that are still being solved show up as
+  soon as their flops reach the library, with no update to the app.
+- **The same flops at every depth**: depths are compared on the flops solved at all of them, so
+  a difference is the stack depth and not the boards. A depth with fewer than 10 of those flops
+  is left out of the comparison and says so. Each flop counts for every flop it stands for, as
+  in **By texture**.
+- **What changes**: a few sentences on the biggest differences between the shallowest depth and
+  100bb (or the deepest one there is): how often the preflop raiser c-bets and how big, how often
+  the defender folds and raises, how many hands each player has after the preflop chart for that
+  depth, the board textures that change the most, and who keeps more of the pot's value.
+- **Side by side**: SPR, pot, stack, flop bet sizes, range sizes in combos, c-bet frequency and
+  size, the answer to the c-bet (fold, call, raise), equity and EV at each depth.
+- **C-bets by flop**: a heat map of the c-bet by board texture (high card, dry to wet, suits,
+  pairs, straights) at each depth.
+- **One flop**: pick a flop to see the c-bet by hand type (nuts, overpair, top pair, other pairs,
+  draws, air) at each depth, and open the flop in Study.
+- **Preflop by stack depth**: the bundled preflop charts side by side: how often each seat opens,
+  and how often it continues (calls or raises) facing a raise, for each chart's depth.
 
 ## Cheat sheets
 
