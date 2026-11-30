@@ -892,6 +892,40 @@ table.too-wide { display: block; max-width: 100%; overflow-x: auto; }
 .pl-noserver { margin-top: 10px; }
 #pl-settings label { display: block; }
 @media (max-width: 1100px) { .trainer.play { grid-template-columns: 1fr; } }
+/* Plan: the study week */
+.planpage { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .planpage { grid-template-columns: minmax(0, 1fr); } .planpage .sp-main { order: -1; } }
+.sp-main { display: grid; gap: 16px; min-width: 0; }
+.sp-main > .panel p { margin: 0 0 8px; }
+.sp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+label.sp-day { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 6px 0; border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-weight: 400; cursor: pointer; }
+label.sp-day input { width: auto; margin: 0; }
+.sp-focus { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 10px; }
+.sp-focus li { display: grid; gap: 2px; }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--bg); color: var(--muted); font-weight: 400; }
+.sp-week { display: grid; gap: 10px; }
+.sp-dayrow { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.sp-dayrow.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sp-dayrow.rest, .sp-dayrow.past { opacity: 0.7; }
+.sp-dayrow h4 { margin: 0 0 6px; font-size: 13px; }
+.sp-dayrow h4 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.sp-dayrow.rest p { margin: 0; }
+.sp-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sp-tasks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.sp-tasks li input { width: auto; margin: 0; }
+.sp-tasks li button { width: auto; margin: 0; padding: 4px 10px; font-size: 12px; }
+.sp-tasks li.done .sp-task { color: var(--muted); }
+.sp-tasks li.missed .sp-task { color: var(--bad); }
+.sp-task { line-height: 1.6; }
+.sp-bar { width: 120px; margin: 0 6px 0 10px; }
+.sp-bar span { background: var(--accent); }
+.sp-verdict.learned, .sp-verdict.better { color: var(--good); }
+.sp-verdict.worse { color: var(--bad); }
+.sp-verdict.practice, .sp-verdict.steady { color: var(--muted); }
+.sp-focus .sp-verdict { font-size: 12px; }
+.sp-history li { cursor: default; }
+.sp-over { border-color: var(--accent); }
+@media (max-width: 600px) { .sp-tasks li { grid-template-columns: auto minmax(0, 1fr); } .sp-tasks li button { grid-column: 2; justify-self: start; } }
 
 /* Reports: by texture and all spots */
 table.report.aggregate tbody tr { cursor: default; }

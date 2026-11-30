@@ -25,6 +25,10 @@ It has three parts:
    - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
      or week, the situations that cost you the most and whether each one is getting better,
      your grades, streets, seats and sessions (see [Progress](#progress)).
+   - **Plan** builds you a study week from your leaks: the situations that cost you the most
+     in your imported hands and the Drill, drills on them for each day you study, the mistakes
+     due for review, and a check at the end of the week of what got better (see
+     [Study plan](#study-plan)).
    - **Hands** imports your own hand histories (PokerStars, GGPoker) and grades every decision
      you made against the solver: preflop against the charts at once, and after the flop by
      solving the hand's flop on the local server. It lists your costliest hands and situations,
@@ -274,6 +278,33 @@ the tiles and charts keep counting them, while the situation breakdowns cover th
 If you've imported hands, an **At the table** panel shows how you played them in the same
 window.
 
+## Study plan
+
+The **Plan** tab turns your results into a week of practice.
+
+- **What you work on.** The situations that cost you the most EV (BB facing an open, flop
+  facing a bet, and so on, as in the Progress tab's leaks): in your imported hands over the last
+  90 days, which count in full since they're real money, and in the Drill over the last 30 days,
+  which count half. A situation needs 3 graded decisions in your hands or 8 in the Drill. Until
+  you have enough of your own, core spots of 6-max cash games fill the plan (BB defense, button
+  opens, c-betting, facing a c-bet, facing a 3-bet, facing turn and river bets). Pick 1 to 4.
+- **The week.** Pick the days you study and the time a day (at about 2 decisions a minute).
+  Each study day gets the mistakes due for review in the Drill (up to half the day), then drills
+  on one of your situations in turn, and the first time a situation comes up, something to read
+  about it: the chart in the Preflop solver, the simple rules in Simplify, or a turn and river
+  in Study. **Drill it** opens the Drill on exactly that situation.
+- **What's done** is counted from the Drill's log as you go: drills in the day's situation and
+  reviews of saved mistakes. Reading is ticked by hand, and you can tick anything done.
+- **The progress check** compares each situation's Drill results since the plan started with
+  the 30 days before it (and your imported hands, if any are new): learned (85% correct or
+  better), getting better, about the same, worse, or not enough practice yet (under 15
+  decisions). The last study day asks you to look at it.
+- **Next week.** When the week is over, **Make next week's plan**: what you learned leaves the
+  plan (the Drill's review keeps it fresh), what you haven't stays, and your costliest new leaks
+  join. Past weeks are listed with how much you did and how each situation went.
+
+The plan is kept in your browser.
+
 ## Hands
 
 The **Hands** tab grades the hands you actually played. Drop in the hand history files your
@@ -285,9 +316,10 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
   it lost there, like a Drill answer. The chart is the one closest to the hand's stack depth
   (raked if the stake takes rake), or one you pick. Sizes the chart doesn't have are taken as
   its nearest size (a 3bb open is played as the chart's 2.5bb open), and the hand says so when
-  they differ a lot. Hands that don't fit a 6-max chart aren't graded and are counted with the
-  reason: heads-up, straddles, extra blinds, antes, an early seat of a full-ring table entering
-  the pot, or a line the chart doesn't have (a limp in a raise-or-fold chart, a cold call of a
+  they differ a lot. A hand with a UTG straddle is graded against the straddle chart and one
+  with antes against the ante chart ([Straddles and antes](#straddles-and-antes)). Hands that
+  don't fit a 6-max chart aren't graded and are counted with the reason: heads-up, a straddle
+  from another seat, extra blinds, an early seat of a full-ring table entering the pot, or a line the chart doesn't have (a limp in a raise-or-fold chart, a cold call of a
   3-bet).
 - **After the flop**, a hand that sees a flop heads-up can be solved on pt-server: **Analyze
   the flop, turn and river** sets up the spot with both ranges from the chart, the hand's real
@@ -588,7 +620,9 @@ and SB against a BTN open, the BB against an SB open, and the BTN and SB against
 sits next to the range published solver charts give for raked 100bb games, marked within,
 tighter or looser; click one to open it. A raked chart also gets a **No rake** column, from
 the bundled chart with the same settings and no rake, showing what the rake changes in each
-spot. The published numbers and their sources are in
+spot. The straddle and ante charts are compared with the 100bb chart instead (**Compared
+without the straddle**, **without the antes**), since the published numbers are for games
+with neither. The published numbers and their sources are in
 `web/data/preflop/reference.json`, and `python3 scripts/calibration/preflop_check.py
 web/data/preflop/100bb-rake.json` prints the same comparison for any chart.
 
@@ -603,6 +637,8 @@ when squeezing), 4-bets to 2.2x in position and 2.5x out, and all-in as an optio
 | 100bb, rake | 100bb | 5%, capped at 3bb |
 | 50bb, rake | 50bb | 5%, capped at 3bb |
 | 200bb, rake | 200bb | 5%, capped at 3bb |
+| 100bb, UTG straddle | 100bb | none; 2bb straddle, 5bb opens (SB 6bb) |
+| 100bb, big blind ante | 100bb | none; 1bb big blind ante |
 
 To solve other settings, run pt-server and use **New solve** in the tab (its **Rake** picker has
 the same presets as the Postflop solver's), or the command line:
@@ -635,6 +671,33 @@ solve takes under a minute.
 | `rake` | none | e.g. `{"rate": 0.05, "cap_bb": 3}`, taken from pots that see a flop |
 | `postflop` | `calibrated` | how pots that see a flop are shared (below), or `equity` for raw all-in equity |
 | `start_seat` | `UTG` | the first seat to act; the seats before it fold, so `SB` solves blind against blind |
+| `straddle_bb` | 0 | a straddle posted by UTG (2 or more, below the stack); needs `start_seat` `UTG` |
+| `ante_bb`, `bb_ante_bb` | 0, 0 | an ante from every seat dealt in, and a big blind ante from the BB |
+
+### Straddles and antes
+
+A **straddle** is a blind UTG posts before the cards, usually 2bb. It makes UTG the last to act
+before the flop, like a big blind, and HJ the first, and
+every open has to be bigger: the bundled straddle chart opens to 5bb (6bb from the SB), which
+is the same 2.5 times the biggest blind as a normal 2.5bb open. Open sizes stay in bb, so set
+`open_bb` and `sb_open_bb` with `straddle_bb`. Ranges tighten across the board, the blinds
+most: they're now out of position with the straddle still to act behind them.
+
+**Antes** are dead money in the pot: they count toward the pot but not toward anyone's bet, so
+a 1bb big blind ante makes the pot 2.5bb before anyone acts and stealing it pays more. Stacks
+are counted after the antes (a 100bb chart has 100bb behind for everyone, the big blind ante
+included). The bundled chart has a 1bb big blind ante, the usual live and online format; set
+`ante_bb` for an ante from every seat instead. With either, the opens and the defense against
+them widen a lot (the BTN opens about half its hands, against 40% without).
+
+Both work everywhere a chart does: the Preflop solver, the Drill, Play, the review coach, and
+graded hand histories, which pick the straddle chart for a hand with a UTG straddle and the ante
+chart for a hand with antes (with a note when the hand's antes or straddle differ from the
+chart's). The postflop model wasn't fit on straddled or anted pots, so these charts lean on it a
+little further than the others. The library has no spots for them yet: `python3
+scripts/make_spots.py --chart web/data/preflop/100bb-straddle.json` writes their spots (ids end
+in `_straddle` or `_ante`) for the library build to solve, and until then Play runs those pots
+out to showdown.
 
 ### How it works
 
