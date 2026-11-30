@@ -145,11 +145,14 @@ export function handRake(row) {
 
 /**
  * Solves the flop of a hand on pt-server and grades the hero's decisions after the flop, with
+ * the library's bet sizes for its stacks (each of the hand's bets mapped to the nearest one, which
+ * keeps a solve to about a minute) or, with `exact`, the hand's own sizes added too. A bet more
+ * than a third of the pot from every library size gets the exact tree either way. Also with
  * the rake of the hand's stake (or the chart's when there's nothing to measure it from).
  * `onStatus(status)` gets the solve's progress. Throws "busy" while another solve is running.
  */
-export async function analyzeHand(row, { onStatus, rake } = {}) {
-  const setup = H.postflopSpot(row.hand, row.pre, row.chart.pack, { rake: rake || handRake(row) });
+export async function analyzeHand(row, { onStatus, rake, exact = false } = {}) {
+  const setup = H.postflopSpot(row.hand, row.pre, row.chart.pack, { rake: rake || handRake(row), exact });
   if (setup.reason) throw new Error(setup.reason);
   const before = await api("status");
   if (before.state === "solving") throw new Error("busy");
@@ -168,7 +171,7 @@ export async function analyzeHand(row, { onStatus, rake } = {}) {
   });
   const analysis = {
     key: row.hand.key, chart: row.chart.id, t: Date.now(), spot: setup.spot, board: setup.board, hero: setup.hero,
-    players: setup.players, added: setup.added, decisions: walk.decisions, reason: walk.reason,
+    players: setup.players, added: setup.added, tree: setup.tree, offTree: setup.offTree, decisions: walk.decisions, reason: walk.reason,
     reads: walk.reads, changes: walk.changes,
     exploitability: status.solutions.gto.exploitability_pct, iterations: status.solutions.gto.iterations,
   };

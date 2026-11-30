@@ -154,7 +154,7 @@ test("a line the chart doesn't have ends the grading, with the reason", () => {
 
 test("the spot to solve after the flop: chart ranges, the hand's pot, stacks and sizes", () => {
   const [btn, bb] = parseHands(read("hands/pokerstars.txt")).hands;
-  const s = H.postflopSpot(btn, H.gradePreflop(btn, RAKE100), RAKE100);
+  const s = H.postflopSpot(btn, H.gradePreflop(btn, RAKE100), RAKE100, { exact: true });
   assert.equal(s.board, "7c8d2h");
   assert.equal(s.hero, "ip");
   assert.equal(s.spot.pot_bb, 6.5);
@@ -162,8 +162,14 @@ test("the spot to solve after the flop: chart ranges, the hand's pot, stacks and
   assert.equal(s.spot.oop, "BB");
   assert.equal(s.spot.bets.river.oop, "75%, 95%"); // the BB's 10bb river bet into 10.5bb
   assert.equal(s.added, false);
+  assert.equal(s.tree, "exact");
+  // The quick analysis keeps the library's sizes and maps the hand's bets to them.
+  const quick = H.postflopSpot(btn, H.gradePreflop(btn, RAKE100), RAKE100);
+  assert.equal(quick.tree, "library");
+  assert.equal(quick.spot.bets.river.oop, "75%");
+  assert.deepEqual(quick.spot.bets.flop, { oop: "", ip: "33%, 75%", raise: "3x" });
   // The 72o the chart folds is added to the BB's range, at a low weight.
-  const t = H.postflopSpot(bb, H.gradePreflop(bb, RAKE100), RAKE100);
+  const t = H.postflopSpot(bb, H.gradePreflop(bb, RAKE100), RAKE100, { exact: true });
   assert.ok(t.added);
   assert.ok(t.spot.ranges.oop.startsWith("7h2c:0.05,"));
   assert.equal(t.spot.bets.flop.raise, "2.6x, 3x, 5x");

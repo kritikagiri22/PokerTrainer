@@ -6,6 +6,9 @@
 // (.github/workflows/library.yml). Both indexes are read and merged: for each spot, whichever
 // copy has more solved flops is used, and its files are fetched from where that copy lives.
 // Without a connection the local library works on its own.
+//
+// Spots come at several stack depths (DEPTHS): btn_vs_bb_srp at 100bb, btn_vs_bb_srp_150bb and so
+// on, each with its `family` and `depth_bb`. lookupSpot() finds the closest solved depth.
 
 import { handClass } from "./cards.js";
 import { canonicalFlop, invertMap, renameSuits, orderCombo, nearestFlop } from "./flops.js";
@@ -19,7 +22,85 @@ const spotBase = new Map(); // spot id -> where its files are
 const readIndex = (base) =>
   fetch(`${base}/index.json`)
     .then((r) => (r.ok ? r.json() : null))
+    .then(normalizeIndex)
     .catch(() => null);
+
+/** The stack depths the library is built at, in bb. */
+export const DEPTHS = [40, 60, 80, 100, 150, 200, 260];
+
+/**
+ * An index of either format as the app uses it: every spot's solved flops as [{flop}] (format 2
+ * keeps only a count when they're the first ones of the solving order), its `family` (seats and
+ * pot: btn_vs_bb_srp) and its `depth_bb`.
+ */
+export function normalizeIndex(index) {
+  if (!index?.spots) return index;
+  const order = (index.flops || []).map((f) => f[0]);
+  for (const spot of index.spots) {
+    const flops = spot.flops || order.slice(0, spot.count || 0);
+    spot.flops = flops.map((f) => (typeof f === "string" ? { flop: f } : f));
+    spot.family ??= spot.id.replace(/_\d+bb$/, "");
+    spot.depth_bb ??= 100;
+  }
+  return index;
+}
+
+/** How often each depth comes up, guessed until the Hands tab measures your own (setDepthMix). */
+export const ASSUMED_DEPTH_MIX = { 40: 0.07, 60: 0.08, 80: 0.1, 100: 0.4, 150: 0.15, 200: 0.12, 260: 0.08 };
+const DEPTH_MIX_KEY = "pokertrainer.depthmix.v1";
+
+/** {depth: share} of the hands you play at each library depth: measured from your hands, or assumed. */
+export function depthMix() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEPTH_MIX_KEY) || "null");
+    if (saved?.mix && saved.hands >= 50) return saved.mix;
+  } catch {
+    // no storage
+  }
+  return ASSUMED_DEPTH_MIX;
+}
+
+/** Saves the depth mix measured from `hands` imported hands. */
+export function setDepthMix(mix, hands) {
+  try {
+    localStorage.setItem(DEPTH_MIX_KEY, JSON.stringify({ mix, hands, t: Date.now() }));
+  } catch {
+    // no storage
+  }
+}
+
+/** The library depth closest to a stack on a log scale. */
+export const nearestDepth = (bb) => DEPTHS.reduce((a, b) => (Math.abs(Math.log(b / bb)) < Math.abs(Math.log(a / bb)) ? b : a));
+
+/** A depth's weight in a mix (a depth off the grid counts as its nearest grid depth). */
+export const mixWeight = (mix, depth) => mix[depth] ?? mix[nearestDepth(depth)] ?? 0;
+
+/** "150bb", "62.5bb". */
+export const depthText = (bb) => `${Math.round(bb * 10) / 10}bb`;
+
+/**
+ * The library spot for a pot at some stack depth: the same seats and pot type (`family`, e.g.
+ * btn_vs_bb_srp), at the solved depth closest on a log scale (the pot is the same at every depth,
+ * so that's also the closest stack-to-pot ratio). Depths are never blended. Returns
+ * {spot, depth, asked, match, label} or null when the family has no solved flops at any depth.
+ * match is "exact" within 5%, "near" inside the library's range (about 33bb to 310bb) and
+ * "outside" beyond it, where a live solve is the better answer.
+ */
+export function lookupSpot(index, family, depthBb, { flop = null } = {}) {
+  let spots = (index?.spots || []).filter((s) => s.family === family && s.flops.length);
+  if (flop) {
+    const withFlop = spots.filter((s) => hasFlop(s, flop));
+    if (withFlop.length) spots = withFlop;
+  }
+  if (!spots.length) return null;
+  const dist = (s) => Math.abs(Math.log(s.depth_bb / depthBb));
+  const spot = spots.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+  const d = dist(spot);
+  const match = d <= Math.log(1.05) ? "exact" : depthBb >= 33 && depthBb <= 310 ? "near" : "outside";
+  const label = match === "exact" ? `Solved at ${depthText(spot.depth_bb)}.`
+    : `Solved at ${depthText(spot.depth_bb)}. Your hand was ${depthText(depthBb)}.${match === "outside" ? " That's outside the library: a live solve fits better." : ""}`;
+  return { spot, depth: spot.depth_bb, asked: depthBb, match, label };
+}
 
 /**
  * Two library indexes as one: every spot of either, each from the copy with more solved flops

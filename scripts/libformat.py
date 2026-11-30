@@ -88,8 +88,9 @@ def _quantize(strategy):
     return units
 
 
-def pack(sol, spot_id=None):
-    """The packed bytes for a pt-solver JSON solve."""
+def pack(sol, spot_id=None, stamp=None):
+    """The packed bytes for a pt-solver JSON solve. `stamp` (build_library.stamp_of) records what
+    the solve was made from, so a later change to the spot shows the file is out of date."""
     players = ("oop", "ip")
     combos = {p: [parse_combo(s) for s in sol["hands"][p]] for p in players}
     for p in players:
@@ -153,6 +154,8 @@ def pack(sol, spot_id=None):
         "nodes": nodes,
         "turns": turns,
     }
+    if stamp:
+        header["stamp"] = stamp
     head = json.dumps(header, separators=(",", ":")).encode()
     return gzip.compress(MAGIC + struct.pack("<I", len(head)) + head + bytes(body), compresslevel=9, mtime=0)
 

@@ -19,9 +19,9 @@
 
 import { cardsHtml, handClass, expandClass, splitCards } from "./cards.js";
 import { renderGrid } from "./grid.js";
-import { loadIndex, loadSolution, hasFlop, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies } from "./data.js";
+import { loadIndex, loadSolution, hasFlop, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies, depthMix, mixWeight } from "./data.js";
 import { flopShares, shuffleSuits } from "./flops.js";
-import { spotGroups, shortName, shareText } from "./spotlist.js";
+import { spotGroups, shortName, shareText, spotDepths } from "./spotlist.js";
 import { turnSpot, solveSubgame, subgameNode } from "./subgame.js";
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as pf from "./pfpack.js";
@@ -52,7 +52,7 @@ const settings = {
   mode: "new", // or "review"
   mix: true, // mix due reviews into new hands
   preflop: { pack: null, cats: PF_CATS.map(([id]) => id), seat: "any", hands: "close", line: null },
-  flops: { spots: null, seat: "both", depth: "first", streets: "flop" },
+  flops: { spots: null, seat: "both", depth: "first", streets: "flop", stacks: "100" },
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
   live: { seat: "both", streets: [...STREETS], opponent: "gto", only: null },
   // streets: "both", "pre" or "post"; deal: "mix" (yours and others in the spot) or "mine".
@@ -500,18 +500,36 @@ function renderPreflopSettings(el) {
   };
 }
 
+/** The library spots the Flops source deals from at the chosen stacks ("mix" deals every depth). */
+function flopSpots(s) {
+  const all = ui.index.spots.filter((x) => x.flops.length);
+  const depths = spotDepths(all);
+  const want = s.stacks === "mix" ? null : Number(s.stacks);
+  const depth = want && depths.includes(want) ? want : depths.includes(100) ? 100 : depths[0];
+  return { all, depths, list: s.stacks === "mix" ? all : all.filter((x) => x.depth_bb === depth), depth };
+}
+
 function renderFlopSettings(el) {
   const s = settings.flops;
-  const spots = ui.index.spots.filter((x) => x.flops.length);
-  if (!spots.length) {
+  const { all, depths, list: atDepth, depth } = flopSpots(s);
+  if (!all.length) {
     el.innerHTML = `<p class="hint">No solved flops yet. Run <code>python3 scripts/build_library.py</code>.</p>`;
     return;
   }
-  const chosen = new Set(s.spots || spots.map((x) => x.id));
+  // Spots are picked by seats and pot (their family), so a choice carries across depths.
+  const byFamily = new Map();
+  for (const x of atDepth) if (!byFamily.has(x.family) || x.depth_bb === 100) byFamily.set(x.family, x);
+  const spots = [...byFamily.values()];
+  const familyOf = new Map(all.map((x) => [x.id, x.family]));
+  const chosen = new Set((s.spots || spots.map((x) => x.id)).map((id) => familyOf.get(id) || id));
   el.innerHTML = `
+    ${depths.length > 1 ? `<label>Stacks <select id="dr-stacks">
+      ${depths.map((d) => `<option value="${d}">${d}bb</option>`).join("")}
+      <option value="mix">Mix depths like my games</option>
+    </select></label>` : ""}
     <fieldset id="dr-spots"><legend>Spots <small>(as often as they come up)</small></legend>
       ${spotGroups(spots).map(([label, list]) => `<div class="dr-group"><b>${label}</b>
-        ${list.map((x) => `<label class="check"><input type="checkbox" value="${x.id}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(shortName(x))}${x.share ? ` <small>${shareText(x.share)}</small>` : ""}</label>`).join("")}</div>`).join("")}
+        ${list.map((x) => `<label class="check"><input type="checkbox" value="${x.family}" ${chosen.has(x.family) ? "checked" : ""}> ${esc(shortName(x))}${x.share ? ` <small>${shareText(x.share)}</small>` : ""}</label>`).join("")}</div>`).join("")}
     </fieldset>
     <label>Your seat <select id="dr-fseat">
       <option value="both">Either player</option><option value="oop">Out of position</option><option value="ip">In position</option>
@@ -527,7 +545,7 @@ function renderFlopSettings(el) {
       <option value="facing">Facing a bet or raise</option>
       <option value="all">Any decision</option>
     </select></label>
-    <p class="hint">${spots.reduce((n, x) => n + x.flops.length, 0)} solved flops. Spots come up as often as they do at the table, and
+    <p class="hint">${atDepth.reduce((n, x) => n + x.flops.length, 0)} solved flops${s.stacks === "mix" ? " at every depth, each depth as often as you play it" : ` at ${depth}bb`}. Spots come up as often as they do at the table, and
       each flop as often as the flops it stands for, in random suits. ${s.streets === "flop"
         ? "Turn and river decisions come from the same flops: the solver server plays the line to the turn and solves the rest in well under a second."
         : "The turn and river need the solver server: it solves the rest of the hand from the ranges the flop line leaves, in well under a second, on the turn card dealt."}</p>`;
@@ -536,12 +554,14 @@ function renderFlopSettings(el) {
     saveSettings();
     deal();
   };
-  for (const [id, key] of [["#dr-fseat", "seat"], ["#dr-depth", "depth"], ["#dr-streets", "streets"]]) {
+  for (const [id, key] of [["#dr-fseat", "seat"], ["#dr-depth", "depth"], ["#dr-streets", "streets"], ["#dr-stacks", "stacks"]]) {
     const sel = el.querySelector(id);
-    sel.value = s[key];
+    if (!sel) continue;
+    sel.value = key === "stacks" && s.stacks !== "mix" ? String(depth) : s[key];
     sel.onchange = () => {
       s[key] = sel.value;
       saveSettings();
+      if (key === "stacks") renderFlopSettings(el);
       deal();
     };
   }
@@ -1059,14 +1079,19 @@ function streetToDeal(s) {
 
 async function dealFlop() {
   const s = settings.flops;
-  const chosen = s.spots ? new Set(s.spots) : null;
-  const spots = ui.index.spots.filter((x) => x.flops.length && (!chosen || chosen.has(x.id)));
+  const { all, list } = flopSpots(s);
+  const familyOf = new Map(all.map((x) => [x.id, x.family]));
+  const chosen = s.spots ? new Set(s.spots.map((id) => familyOf.get(id) || id)) : null;
+  const spots = list.filter((x) => !chosen || chosen.has(x.family));
   if (!spots.length) return { message: ui.index.spots.length ? "Pick at least one spot." : "No solved flops yet. Run scripts/build_library.py." };
+  // With mixed stacks, each depth comes up as often as you play it (data.js depthMix).
+  const mix = depthMix();
+  const weight = (x) => (x.share || 0) * (s.stacks === "mix" ? mixWeight(mix, x.depth_bb) : 1);
   // A few attempts in case a flop has no node matching the filters.
   for (let attempt = 0; attempt < 20; attempt++) {
     // Spots as often as they come up, and each solved flop as often as the flops closest to it,
     // in random suits: what you'd see at the table, as near as the library gets.
-    const spot = spots.some((x) => x.share) ? pickWeighted(spots, (x) => x.share || 0) : pick(spots);
+    const spot = spots.some((x) => x.share) ? pickWeighted(spots, weight) : pick(spots);
     const shares = flopWeights(spot);
     const flop = shuffleSuits(pickWeighted(spot.flops, (f) => shares.get(f.flop) || 0).flop);
     const sol = await loadSolution(spot.id, flop);
@@ -1112,7 +1137,7 @@ function flopQuestion(spot, flop, sol, node, hand, review) {
     src: "flops", review, spot, flop, sol, node, hand, steps,
     names: { oop: spot.oop, ip: spot.ip },
     hero: node.player,
-    title: spot.name,
+    title: `${spot.name} · ${spot.depth_bb}bb`,
     spotName: spot.name,
     leak: { street: "flop", type: postflopType(node, steps) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
@@ -1191,7 +1216,7 @@ function laterQuestion({ spot, flop, line, card, sub, at, hand, review }) {
     studyPath: line.node.path,
     names: { oop: spot.oop, ip: spot.ip },
     hero: node.player,
-    title: `${spot.name} · ${street}`,
+    title: `${spot.name} · ${spot.depth_bb}bb · ${street}`,
     spotName: spot.name,
     leak: { street, type: postflopType(node, steps) },
     actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),

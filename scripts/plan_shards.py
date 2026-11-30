@@ -35,7 +35,7 @@ def plan(run, order):
     cap = run.get("max_flops")
     work = []
     for spot in spots:
-        have = len(bl.solved_flops(spot["id"]))
+        have = len(bl.current_flops(spot))
         need = (min(cap, len(order)) if cap else len(order)) - have
         if need <= 0:
             continue

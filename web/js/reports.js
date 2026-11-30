@@ -5,7 +5,7 @@
 import { RANKS, cardsHtml, splitCards } from "./cards.js";
 import { loadIndex, loadReports, actionText, actionColor, actionLabel } from "./data.js";
 import { flopShares } from "./flops.js";
-import { spotOptions } from "./spotlist.js";
+import { depthPicker } from "./spotlist.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const TAGS = ["All", "Rainbow", "Two-tone", "Monotone", "Paired", "Connected", "A-high", "Broadway-high", "Middle", "Low"];
@@ -41,15 +41,18 @@ export async function initReports(root, { onOpenStudy }) {
   root.innerHTML = `
     <div class="reports">
       <aside class="panel controls">
-        <label>Spot <select id="rp-spot">${spotOptions(spots)}</select></label>
+        <label>Stacks <select id="rp-depth"></select></label>
+        <label>Spot <select id="rp-spot"></select></label>
         <label>Decision <select id="rp-node"></select></label>
         <label>Texture <select id="rp-filter">${TAGS.map((t) => `<option>${t}</option>`).join("")}</select></label>
         <div id="rp-avg"></div>
+        <div id="rp-depths"></div>
         <p class="hint">Click a column to sort, or a row to open that flop in Study.</p>
       </aside>
       <section class="panel"><div class="scroll"><table class="report flops" id="rp-table"></table></div></section>
     </div>`;
-  root.querySelector("#rp-spot").onchange = (e) => selectSpot(root, e.target.value, onOpenStudy);
+  state.picker = depthPicker(root.querySelector("#rp-depth"), root.querySelector("#rp-spot"), spots,
+    (id) => selectSpot(root, id, onOpenStudy));
   root.querySelector("#rp-node").onchange = (e) => {
     state.key = e.target.value;
     draw(root, onOpenStudy);
@@ -58,13 +61,13 @@ export async function initReports(root, { onOpenStudy }) {
     state.filter = e.target.value;
     draw(root, onOpenStudy);
   };
-  await selectSpot(root, spots[0].id, onOpenStudy);
+  await selectSpot(root, root.querySelector("#rp-spot").value || spots[0].id, onOpenStudy);
 }
 
 async function selectSpot(root, spotId, onOpenStudy) {
   const seq = ++state.seq;
   const spot = state.index.spots.find((s) => s.id === spotId);
-  root.querySelector("#rp-spot").value = spotId;
+  state.picker?.setSpot(spotId);
   const table = root.querySelector("#rp-table");
   table.innerHTML = `<tr><td class="hint">Loading…</td></tr>`;
   let reports;
@@ -193,4 +196,50 @@ function draw(root, onOpenStudy) {
     <div class="freqbar">${actions.map((a, i) => `<span style="width:${avg[i] * 100}%;background:${actionColor(a, actions)}"></span>`).join("")}</div>
     ${actions.map((a, i) => `<div class="avgrow"><i style="background:${actionColor(a, actions)}"></i>${actionText(a)}<b>${(avg[i] * 100).toFixed(1)}%</b></div>`).join("")}
     <p class="hint">${esc(actor)}'s strategy over ${covered}: each solved flop counts for the flops closest to it (the Weight column).</p>`;
+  drawDepths(root);
+}
+
+/** A strategy averaged over a spot's solved flops at one decision, each flop weighted by its
+ * share of all flops: {actions, avg, n} or null when no flop has that decision. */
+function averageOf(spot, reports, key, filter) {
+  const shares = flopShares(spot.flops.map((f) => f.flop).filter((f) => reports[f]), state.index.flops);
+  const rows = spot.flops
+    .map(({ flop }) => ({ flop, node: reports[flop]?.nodes?.[key] }))
+    .filter((r) => r.node && (filter === "All" || flopTextures(r.flop).includes(filter)));
+  if (!rows.length) return null;
+  const sum = rows.reduce((t, r) => t + (shares.get(r.flop) || 0), 0);
+  const w = (r) => (sum > 0 ? (shares.get(r.flop) || 0) / sum : 1 / rows.length);
+  const actions = rows[0].node.actions;
+  return { actions, avg: actions.map((_, i) => rows.reduce((t, r) => t + w(r) * (r.node.freq[i] ?? 0), 0)), n: rows.length };
+}
+
+/** The same decision at every depth the spot is solved at: how the strategy moves as stacks deepen. */
+async function drawDepths(root) {
+  const el = root.querySelector("#rp-depths");
+  const { spot, key, filter } = state;
+  const family = state.index.spots
+    .filter((s) => s.family === spot.family && s.flops.length)
+    .sort((a, b) => a.depth_bb - b.depth_bb);
+  if (family.length < 2) {
+    el.innerHTML = "";
+    return;
+  }
+  const seq = state.seq;
+  const rows = await Promise.all(family.map(async (s) => {
+    try {
+      const reports = s.id === spot.id ? state.reports : (await loadReports(s.id)).flops;
+      return { s, a: averageOf(s, reports, key, filter) };
+    } catch {
+      return { s, a: null };
+    }
+  }));
+  if (seq !== state.seq || key !== state.key || filter !== state.filter) return;
+  const line = (a) => a.actions.map((x, i) => `${actionText(x)} ${(a.avg[i] * 100).toFixed(0)}%`).join(" · ");
+  el.innerHTML = `<h3>By stack depth <small>this decision</small></h3>
+    ${rows.map(({ s, a }) => `<div class="depthrow${s.id === spot.id ? " current" : ""}">
+      <b>${s.depth_bb}bb</b>
+      ${a ? `<div class="freqbar" title="${esc(line(a))}">${a.actions.map((x, i) => `<span style="width:${a.avg[i] * 100}%;background:${actionColor(x, a.actions)}"></span>`).join("")}</div>
+      <small>${esc(line(a))} · ${a.n} flops</small>` : `<small>Not in this tree</small>`}
+    </div>`).join("")}
+    <p class="hint">Each depth is its own solve, from that depth's preflop ranges and bet sizes. The sizes can differ between depths.</p>`;
 }

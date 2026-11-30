@@ -23,6 +23,7 @@ At 100bb the bands give single-raised, 3-bet and 4-bet pots the trees the librar
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -123,6 +124,12 @@ def describe(pack, st):
     return ", ".join(parts), aggressor, raises
 
 
+def chart_hash(path):
+    """A short hash of a chart file: spots and solved flops record it, so a chart that changes
+    shows its solves as out of date."""
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()[:12]
+
+
 def make(pack, chart_name, min_share, suffix=None):
     """The chart's heads-up spots with at least min_share of its flops, most common first, and
     the share of hands that see a flop. suffix is added to every id; by default it's the depth
@@ -199,6 +206,9 @@ def main():
             if p.get("file") == os.path.basename(args.chart):
                 chart_name = p["name"]
     spots, total = make(pack, chart_name, args.min_share, args.suffix)
+    digest = chart_hash(args.chart)
+    for s in spots:
+        s["chart_hash"] = digest
     print(f"{chart_name}: {total * 100:.1f}% of hands see a flop; {len(spots)} heads-up spots with at least "
           f"{args.min_share * 100:g}% of flops cover {sum(s['share'] for s in spots) * 100:.1f}% of them")
     for s in spots:

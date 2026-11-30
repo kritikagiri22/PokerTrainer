@@ -59,17 +59,28 @@ pub struct Params {
 
 const ALL_IN: Params = Params { alpha: 1.0, cubic: 0.0, position: 0.0, initiative: 0.0, play: [0.0; 4] };
 
-/// Fit on 3-bet pots (SPR about 4.7).
-const THREE_BET: (f64, Params) = (
-    4.66,
-    Params { alpha: 0.419, cubic: 20.316, position: 0.0580, initiative: 0.0414, play: [0.043, 0.124, 0.051, -0.030] },
-);
+/// Which pot an anchor was fit on. The raked-game correction differs between them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    SingleRaised,
+    ThreeBet,
+}
 
-/// Fit on single-raised pots (SPR about 16.8).
-const SINGLE_RAISED: (f64, Params) = (
-    16.75,
-    Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] },
-);
+/// The model fit at one stack-to-pot ratio: one pot type at one stack depth.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Anchor {
+    pub spr: f64,
+    pub kind: Kind,
+    pub params: Params,
+}
+
+/// The fits, by stack-to-pot ratio (`scripts/fit_realization.py` prints this list).
+pub const ANCHORS: &[Anchor] = &[
+    // 3bp at 100bb, R2 0.88
+    Anchor { spr: 4.66, kind: Kind::ThreeBet, params: Params { alpha: 0.419, cubic: 20.316, position: 0.0580, initiative: 0.0414, play: [0.043, 0.124, 0.051, -0.030] } },
+    // srp at 100bb, R2 0.84
+    Anchor { spr: 16.75, kind: Kind::SingleRaised, params: Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] } },
+];
 
 /// The rake rate the raked-game correction is fit at, and from which it applies in full.
 pub const RAKE_REFERENCE_RATE: f64 = 0.05;
@@ -101,30 +112,42 @@ fn lerp(a: &Params, b: &Params, t: f64) -> Params {
     Params { alpha: m(a.alpha, b.alpha), cubic: m(a.cubic, b.cubic), position: m(a.position, b.position), initiative: m(a.initiative, b.initiative), play }
 }
 
-/// The calibrated parameters at a stack-to-pot ratio: linear from all-in to the 3-bet pot fit,
-/// then linear in log(SPR) up to the single-raised pot fit, and constant beyond it.
+/// The calibrated parameters at a stack-to-pot ratio: linear from all-in to the lowest anchor,
+/// then linear in log(SPR) from anchor to anchor, and constant beyond the highest.
 pub fn params(spr: f64) -> Params {
     params_raked(spr, 0.0)
 }
 
+/// An anchor's parameters with the raked-game correction at `weight` (from [`rake_weight`]).
+fn raked(anchor: &Anchor, weight: f64) -> Params {
+    let mut p = anchor.params;
+    let (position, initiative) = match anchor.kind {
+        Kind::ThreeBet => (RAKED_POSITION.0, RAKED_INITIATIVE.0),
+        Kind::SingleRaised => (RAKED_POSITION.1, RAKED_INITIATIVE.1),
+    };
+    p.position += (position - p.position) * weight;
+    p.initiative += (initiative - p.initiative) * weight;
+    p
+}
+
 /// [`params`] with the raked-game correction at `weight` (from [`rake_weight`]).
 pub fn params_raked(spr: f64, weight: f64) -> Params {
-    let (s3, mut p3) = THREE_BET;
-    let (s1, mut p1) = SINGLE_RAISED;
-    let m = |x: f64, y: f64| x + (y - x) * weight;
-    p3.position = m(p3.position, RAKED_POSITION.0);
-    p1.position = m(p1.position, RAKED_POSITION.1);
-    p3.initiative = m(p3.initiative, RAKED_INITIATIVE.0);
-    p1.initiative = m(p1.initiative, RAKED_INITIATIVE.1);
+    let first = &ANCHORS[0];
+    let last = &ANCHORS[ANCHORS.len() - 1];
     if spr <= 0.0 {
-        ALL_IN
-    } else if spr < s3 {
-        lerp(&ALL_IN, &p3, spr / s3)
-    } else if spr < s1 {
-        lerp(&p3, &p1, (spr.ln() - s3.ln()) / (s1.ln() - s3.ln()))
-    } else {
-        p1
+        return ALL_IN;
     }
+    if spr < first.spr {
+        return lerp(&ALL_IN, &raked(first, weight), spr / first.spr);
+    }
+    for w in ANCHORS.windows(2) {
+        let (a, b) = (&w[0], &w[1]);
+        if spr < b.spr {
+            let t = (spr.ln() - a.spr.ln()) / (b.spr.ln() - a.spr.ln());
+            return lerp(&raked(a, weight), &raked(b, weight), t);
+        }
+    }
+    raked(last, weight)
 }
 
 /// The four playability features of a class: suited, pair, straight potential (share of the
@@ -162,20 +185,29 @@ mod tests {
     use super::*;
     use crate::preflop::cards::class_index;
 
+    /// The 100bb anchor of a pot type.
+    fn anchor(kind: Kind) -> &'static Anchor {
+        let near = if kind == Kind::ThreeBet { 4.66 } else { 16.75 };
+        ANCHORS.iter().filter(|a| a.kind == kind).min_by(|a, b| (a.spr - near).abs().total_cmp(&(b.spr - near).abs())).unwrap()
+    }
+
     #[test]
     fn interpolation() {
         assert_eq!(params(0.0), ALL_IN);
-        let (s3, p3) = THREE_BET;
-        let (s1, p1) = SINGLE_RAISED;
-        assert_eq!(params(s1), p1);
-        assert_eq!(params(40.0), p1);
-        assert!((params(s3).alpha - p3.alpha).abs() < 1e-9);
-        let mid = params(s3 / 2.0);
-        assert!((mid.alpha - (1.0 + p3.alpha) / 2.0).abs() < 1e-9);
-        assert!((mid.cubic - p3.cubic / 2.0).abs() < 1e-9);
-        // Halfway between the two fits in log(SPR).
-        let geo = params((s1 * s3).sqrt());
-        assert!((geo.position - (p1.position + p3.position) / 2.0).abs() < 1e-9);
+        assert!(ANCHORS.windows(2).all(|w| w[0].spr < w[1].spr), "anchors sorted by SPR");
+        let first = &ANCHORS[0];
+        let last = &ANCHORS[ANCHORS.len() - 1];
+        for a in ANCHORS {
+            assert_eq!(params(a.spr), a.params);
+        }
+        assert_eq!(params(last.spr * 3.0), last.params);
+        let mid = params(first.spr / 2.0);
+        assert!((mid.alpha - (1.0 + first.params.alpha) / 2.0).abs() < 1e-9);
+        assert!((mid.cubic - first.params.cubic / 2.0).abs() < 1e-9);
+        // Halfway between two anchors in log(SPR).
+        let (a, b) = (&ANCHORS[0], &ANCHORS[1]);
+        let geo = params((a.spr * b.spr).sqrt());
+        assert!((geo.position - (a.params.position + b.params.position) / 2.0).abs() < 1e-9);
     }
 
     #[test]
@@ -188,15 +220,15 @@ mod tests {
         for spr in [0.0, 2.0, 4.66, 9.0, 16.75, 30.0] {
             assert_eq!(params_raked(spr, 0.0), params(spr));
         }
-        let (s3, p3) = THREE_BET;
-        let (s1, p1) = SINGLE_RAISED;
-        assert!((params_raked(s1, 1.0).position - RAKED_POSITION.1).abs() < 1e-12);
-        assert!((params_raked(s3, 1.0).initiative - RAKED_INITIATIVE.0).abs() < 1e-12);
-        let half = params_raked(s1, 0.5);
-        assert!((half.position - (p1.position + RAKED_POSITION.1) / 2.0).abs() < 1e-12);
+        let p3 = anchor(Kind::ThreeBet);
+        let p1 = anchor(Kind::SingleRaised);
+        assert!((params_raked(p1.spr, 1.0).position - RAKED_POSITION.1).abs() < 1e-12);
+        assert!((params_raked(p3.spr, 1.0).initiative - RAKED_INITIATIVE.0).abs() < 1e-12);
+        let half = params_raked(p1.spr, 0.5);
+        assert!((half.position - (p1.params.position + RAKED_POSITION.1) / 2.0).abs() < 1e-12);
         // Only position and initiative change.
-        assert_eq!(params_raked(s3, 1.0).alpha, p3.alpha);
-        assert_eq!(params_raked(s1, 1.0).play, p1.play);
+        assert_eq!(params_raked(p3.spr, 1.0).alpha, p3.params.alpha);
+        assert_eq!(params_raked(p1.spr, 1.0).play, p1.params.play);
         assert_eq!(params_raked(0.0, 1.0), ALL_IN);
     }
 

@@ -4,7 +4,7 @@
 
 import { cardsHtml, handClass } from "./cards.js";
 import { loadIndex, loadSolution, nodeHands, rangeFrequencies, actionColor } from "./data.js";
-import { spotOptions } from "./spotlist.js";
+import { depthPicker } from "./spotlist.js";
 import { renderGrid, liveCombos, cellHint } from "./grid.js";
 import * as S from "./simplify.js";
 
@@ -339,7 +339,8 @@ export async function initSimplify(root, hooks = {}) {
   root.innerHTML = `
     <div class="reports simplify">
       <aside class="panel controls">
-        <label>Spot <select id="sp-spot">${spotOptions(spots)}</select></label>
+        <label>Stacks <select id="sp-depth"></select></label>
+        <label>Spot <select id="sp-spot"></select></label>
         <label>Decision <select id="sp-node"></select></label>
         ${optionsHtml("sp-opts")}
         <p class="hint">Simple rules for one decision on the spot's solved flops (up to the first ${MAX_FLOPS} the library solved, which
@@ -351,7 +352,7 @@ export async function initSimplify(root, hooks = {}) {
       </aside>
       <section id="sp-main"><p class="panel hint">Loading…</p></section>
     </div>`;
-  root.querySelector("#sp-spot").onchange = (e) => selectSpot(e.target.value);
+  tab.picker = depthPicker(root.querySelector("#sp-depth"), root.querySelector("#sp-spot"), spots, (id) => selectSpot(id));
   root.querySelector("#sp-node").onchange = (e) => {
     tab.path = JSON.parse(e.target.value);
     tab.picked.clear();
@@ -362,7 +363,7 @@ export async function initSimplify(root, hooks = {}) {
     drawGroups();
   });
   root.querySelector("#sp-copy").onclick = (e) => copy(allRulesText(), e.target);
-  await selectSpot(spots[0].id);
+  await selectSpot(root.querySelector("#sp-spot").value || spots[0].id);
 }
 
 const name = (p) => (p === "oop" ? tab.spot.oop : tab.spot.ip);
@@ -393,6 +394,7 @@ function verb(a) {
 async function selectSpot(id) {
   const seq = ++tab.seq;
   tab.spot = tab.index.spots.find((s) => s.id === id);
+  tab.picker?.setSpot(id);
   tab.picked.clear();
   const flops = tab.spot.flops.slice(0, MAX_FLOPS);
   tab.root.querySelector("#sp-main").innerHTML = `<p class="panel hint">Loading ${flops.length} flops…</p>`;

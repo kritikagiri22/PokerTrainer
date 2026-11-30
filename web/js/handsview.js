@@ -12,6 +12,7 @@ import { rakeText, measureRake } from "./rake.js";
 import { cardsHtml, handClass } from "./cards.js";
 import * as C from "./coach.js";
 import * as CV from "./coachview.js";
+import { DEPTHS, nearestDepth, setDepthMix, ASSUMED_DEPTH_MIX } from "./data.js";
 
 const PREFS = "pokertrainer.handsview.v1";
 const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"]];
@@ -33,6 +34,8 @@ const state = {
   open: null, // the hand shown in detail
   server: null, // pt-server's status, or null without a server
   queue: [], // hand keys waiting to be analyzed
+  exact: new Set(), // hand keys to solve with their own bet sizes
+  wakeLock: null, // keeps the screen on while a long queue runs
   running: null, // {key, status, n, of}
   stop: false,
   message: "", // the last import's result
@@ -168,6 +171,7 @@ function render() {
         <section class="panel" id="hd-detail">${detailHtml()}</section>
         <section class="panel" id="hd-analyze">${analyzeHtml(rows)}</section>
         ${rakeHtml(rows)}
+        ${stacksHtml(state.rows)}
         ${importPanel(false)}
         ${ungradedHtml(rows)}
       </div>
@@ -524,13 +528,15 @@ function analysisBox(row) {
   const queued = state.queue.includes(row.hand.key);
   if (row.post && !running) {
     return `<p class="meta">Analyzed after the flop ${dateText(row.post.t)}: ${esc(row.post.spot.name)}, pot ${bb(row.post.spot.pot_bb)},
-      ${bb(row.post.spot.stack_bb)} behind, ${rakeText(row.post.spot.rake)}, solved to ${row.post.exploitability?.toFixed(2) ?? "?"}% of the pot.
-      <button class="link" data-analyze="${esc(row.hand.key)}">Solve again</button></p>`;
+      ${bb(row.post.spot.stack_bb)} behind, ${rakeText(row.post.spot.rake)}, solved to ${row.post.exploitability?.toFixed(2) ?? "?"}% of the pot,
+      ${row.post.tree === "library" ? "with the library's bet sizes (your bets count as the nearest one)" : "with this hand's own bet sizes"}.
+      <button class="link" data-analyze="${esc(row.hand.key)}">Solve again</button>
+      ${row.post.tree === "library" ? `<button class="link" data-exact="${esc(row.hand.key)}">Solve with this hand's exact sizes</button>` : ""}</p>`;
   }
   return `<div class="hd-analyzebox">
     ${running ? progressHtml() : queued ? `<p class="meta">Waiting to be solved…</p>` : `
       <button class="primary" data-analyze="${esc(row.hand.key)}" ${state.server ? "" : "disabled"}>Analyze the flop, turn and river</button>`}
-    <p class="hint">${state.server ? `Solves this flop on your local pt-server with both ranges from the chart, the hand's pot, stacks and bet sizes,
+    <p class="hint">${state.server ? `Solves this flop on your local pt-server with both ranges from the chart, the hand's pot and stacks, the library's bet sizes for those stacks${setup.offTree ? " plus this hand's own (one of its bets is far from every library size)" : " (each of your bets counts as the nearest one)"},
       and ${D.handRake(row) ? `the rake at these stakes (${rakeText(setup.spot.rake)})` : `the chart's rake (${rakeText(setup.spot.rake)})`}, then grades
       your decisions in it. It takes a minute or a few, and replaces the solve that's open in the Postflop solver.`
       : "Start the local solver server (pt-server) to analyze play after the flop."}</p>
@@ -570,6 +576,9 @@ function wireDetail(body) {
       state.hooks.onOpenSolver({ path: d.history.map((step, j) => ({ step, label: d.line[j] })), solution: "gto", cls: handClass(row.hand.cards) });
     } else if (t.dataset.analyze) {
       enqueue([t.dataset.analyze]);
+    } else if (t.dataset.exact) {
+      state.exact.add(t.dataset.exact);
+      enqueue([t.dataset.exact]);
     } else if (t.dataset.stop !== undefined) {
       stopQueue();
     }
@@ -590,8 +599,11 @@ function analyzeHtml(rows) {
     ${state.running ? progressHtml() : ""}
     ${!state.server ? `<p class="hint">Hands that see a flop heads-up can be solved on the local solver server, which grades every decision you
       made on the flop, turn and river. Start pt-server to do that.</p>`
-      : left.length ? `<p class="hint">Each hand is solved on pt-server with both ranges from the chart; the biggest pots first, since they put the most EV at stake.</p>
-        <div class="hd-links">${[5, 20].filter((k, i) => i === 0 || left.length > 5).map((k) => `<button class="secondary" data-batch="${k}" ${state.running ? "disabled" : ""}>Analyze the next ${Math.min(k, left.length)}</button>`).join("")}</div>`
+      : left.length ? `<p class="hint">Each hand is solved on pt-server with both ranges from the chart and the library's bet sizes for its stacks, at
+        the stacks it was played with, the biggest pots first, since they put the most EV at stake. That's about a minute a hand. Analyze them all
+        before bed and the queue runs through the night: leave this tab open (the screen stays on while it runs).</p>
+        <div class="hd-links">${[5, 20].filter((k, i) => i === 0 || left.length > 5).map((k) => `<button class="secondary" data-batch="${k}" ${state.running ? "disabled" : ""}>Analyze the next ${Math.min(k, left.length)}</button>`).join("")}
+        ${left.length > 20 ? `<button class="secondary" data-batch="${left.length}" ${state.running ? "disabled" : ""}>Analyze all ${left.length}, about ${Math.max(1, Math.round(left.length / 60))} h</button>` : ""}</div>`
       : can.length ? `<p class="hint">Every hand that saw a flop heads-up is analyzed.</p>` : `<p class="hint">No hand in this window saw a flop heads-up with you in it.</p>`}`;
 }
 
@@ -620,8 +632,22 @@ function stopQueue() {
   fetch("api/stop", { method: "POST" }).catch(() => {});
 }
 
+/** Keeps the screen awake while the queue runs, where the browser allows it. */
+async function holdWake(on) {
+  try {
+    if (on && !state.wakeLock && navigator.wakeLock) state.wakeLock = await navigator.wakeLock.request("screen");
+    if (!on && state.wakeLock) {
+      await state.wakeLock.release();
+      state.wakeLock = null;
+    }
+  } catch {
+    state.wakeLock = null;
+  }
+}
+
 async function runQueue() {
   const of = state.queue.length;
+  if (of > 3) holdWake(true);
   let n = 0;
   let error = "";
   while (state.queue.length && !state.stop) {
@@ -633,6 +659,7 @@ async function runQueue() {
     render();
     try {
       await D.analyzeHand(row, {
+        exact: state.exact.has(key),
         onStatus: (status) => {
           if (!state.running) return;
           state.running.status = status;
@@ -640,6 +667,7 @@ async function runQueue() {
           state.root.querySelectorAll(".hd-progress").forEach((el) => (el.outerHTML = progressHtml()));
         },
       });
+      state.exact.delete(key);
     } catch (e) {
       error = e.message === "busy" ? "A solve is running in the Postflop solver. Let it finish (or stop it), then analyze."
         : e.message === "no-server" ? "The solver server isn't running." : e.message;
@@ -648,6 +676,7 @@ async function runQueue() {
   }
   state.running = null;
   state.stop = false;
+  holdWake(false);
   state.message = error ? `Analysis stopped: ${error}` : state.message;
   await refreshHands();
 }
@@ -754,6 +783,33 @@ function ungradedHtml(rows) {
 }
 
 /** What each stake takes, measured from the hands in this window, and what you paid. */
+/**
+ * The stacks you play: every hand's effective stack, counted at the library depth closest to it.
+ * The mix is saved for the Drill's "mix depths like my games" and the library's build order.
+ */
+function stacksHtml(rows) {
+  if (!rows.length) return "";
+  const counts = Object.fromEntries(DEPTHS.map((d) => [d, 0]));
+  let short = 0, deep = 0;
+  for (const r of rows) {
+    const eff = H.effectiveStack(r.hand);
+    if (eff < 33) short++;
+    else if (eff > 310) deep++;
+    counts[nearestDepth(eff)]++;
+  }
+  const n = rows.length;
+  const mix = Object.fromEntries(DEPTHS.map((d) => [d, counts[d] / n]));
+  setDepthMix(mix, n);
+  const top = Math.max(...Object.values(mix), 0.01);
+  return `<section class="panel hd-stacks"><h3>Stacks you play <small>${plural(n, "hand")}</small></h3>
+    ${DEPTHS.map((d) => `<div class="hd-stackrow"><span>${d}bb</span>
+      <div class="hd-stackbar"><i style="width:${(mix[d] / top) * 100}%"></i></div>
+      <b>${(mix[d] * 100).toFixed(0)}%</b><small title="The share the library's build order assumed before your hands">${Math.round(ASSUMED_DEPTH_MIX[d] * 100)}% assumed</small></div>`).join("")}
+    <p class="hint">Each hand counts at the solved depth closest to its effective stack (the smaller of yours and the biggest other
+      stack).${short || deep ? ` ${short ? `${plural(short, "hand")} under 33bb` : ""}${short && deep ? " and " : ""}${deep ? `${plural(deep, "hand")} over 310bb` : ""} ${short + deep === 1 ? "is" : "are"} outside the library's depths.` : ""}
+      ${n >= 50 ? "The Drill's mixed stacks follow this mix." : "With 50 hands or more, the Drill's mixed stacks follow this mix."}</p></section>`;
+}
+
 function rakeHtml(rows) {
   const stakes = measureRake(rows.map((r) => r.hand)).filter((s) => s.n);
   if (!stakes.length) return "";

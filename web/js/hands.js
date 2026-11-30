@@ -105,11 +105,16 @@ export function streetStart(hand, street) {
  * the stake takes rake (measured from all its hands, rake.js); without it, the hand's own rake
  * decides, which misses raked games where hands that end before the flop aren't raked.
  */
-export function chooseChart(hand, charts, { raked } = {}) {
-  if (!charts.length) return null;
+/** The hero's effective stack at the start of a hand, in bb: their stack or the biggest other one, whichever is smaller. */
+export function effectiveStack(hand) {
   const me = hand.players.find((p) => p.name === hand.hero);
   const others = hand.players.filter((p) => p.active && p.name !== hand.hero).map((p) => p.stack);
-  const eff = Math.max(1, Math.min(me?.stack || 100, Math.max(0, ...others) || 100));
+  return Math.max(1, Math.min(me?.stack || 100, Math.max(0, ...others) || 100));
+}
+
+export function chooseChart(hand, charts, { raked } = {}) {
+  if (!charts.length) return null;
+  const eff = effectiveStack(hand);
   raked ??= hand.rake > 0 || hand.pot === 0;
   let best = null;
   for (const c of charts) {
@@ -291,6 +296,32 @@ export const THREE_BET_BETS = {
   river: { oop: "75%", ip: "75%", raise: "" },
 };
 
+/**
+ * The library's bet tree for a stack-to-pot ratio on the flop (scripts/make_spots.py bets()): low
+ * under 2.5, medium to 7, high to 20, deep from 20 with a 150% overbet on the turn and river. A
+ * preflop caller out of position checks the flop to the aggressor (no donk bets).
+ */
+export function bandBets(spr, oopAggressor) {
+  const band = spr < 2.5 ? "low" : spr < 7 ? "medium" : spr < 20 ? "high" : "deep";
+  if (band === "low") {
+    return {
+      flop: { oop: oopAggressor ? "33%" : "", ip: "33%", raise: "a" },
+      turn: { oop: "50%", ip: "50%", raise: "" },
+      river: { oop: "a", ip: "a", raise: "" },
+    };
+  }
+  const two = band === "medium" ? "33%, 66%" : "33%, 75%";
+  const [turn, river] = band === "deep" ? ["66%, 150%", "75%, 150%"] : ["66%", "75%"];
+  return {
+    flop: { oop: oopAggressor ? two : "", ip: two, raise: "3x" },
+    turn: { oop: turn, ip: turn, raise: "" },
+    river: { oop: river, ip: river, raise: "" },
+  };
+}
+
+/** Bet sizes in a list like "33%, 75%, a" as fractions of the pot ("a" is left out). */
+const pcts = (list) => list.split(",").map((x) => x.trim()).filter((x) => x.endsWith("%")).map((x) => parseFloat(x) / 100);
+
 /** Adds a size to a list like "33%, 75%" unless one within 15% of it is there already. */
 function addSize(list, value, unit) {
   const parts = list.split(",").map((x) => x.trim()).filter(Boolean);
@@ -314,7 +345,7 @@ function flopPlayers(hand, pre) {
  * and stacks, the usual sizes plus the ones the hand used, and the rake. {spot, board, players}
  * or {reason} when there's nothing to solve.
  */
-export function postflopSpot(hand, pre, pack, { rake } = {}) {
+export function postflopSpot(hand, pre, pack, { rake, exact = false } = {}) {
   if (!pre.flop) return { reason: pre.reason || "The hand didn't see a flop." };
   if (pre.flop.players.length !== 2) return { reason: "A multiway pot: the analysis plays heads-up pots." };
   if (hand.board.length < 3) return { reason: "The hand didn't see a flop." };
@@ -335,10 +366,29 @@ export function postflopSpot(hand, pre, pack, { rake } = {}) {
   const added = w < 0.02;
   if (added) ranges[who.hero] = `${hand.cards}:0.05${ranges[who.hero] ? `,${ranges[who.hero]}` : ""}`;
 
-  const raises = st.line.filter((s) => s.kind === "raise" || s.kind === "allin").length;
-  const bets = JSON.parse(JSON.stringify(raises <= 1 ? SRP_BETS : THREE_BET_BETS));
-  // The sizes the hand used, so its own bets are in the tree.
+  // The library's tree for this stack-to-pot ratio. The quick analysis maps each bet of the hand to
+  // the nearest size in it; `exact` (or a bet more than a third of the pot from every size) adds
+  // the hand's own sizes, which makes the tree bigger and the solve slower.
+  const raisesPre = st.line.filter((x) => x.kind === "raise" || x.kind === "allin");
+  const lastRaiser = raisesPre.length ? raisesPre[raisesPre.length - 1].seat : null;
+  const bets = bandBets(stack / Math.max(0.01, pot), lastRaiser != null && lastRaiser === oopSeat);
+  const base = JSON.parse(JSON.stringify(bets));
+  let offTree = false;
   for (let s = 1; s <= 3; s++) {
+    let running = streetStart(hand, s).pot;
+    for (const a of post.filter((x) => x.street === s)) {
+      const side = a.name === who.oop ? "oop" : a.name === who.ip ? "ip" : null;
+      if (side && a.kind === "bet" && !a.allin) {
+        const f = a.amount / Math.max(0.01, running);
+        const sizes = pcts(base[STREETS[s]][side] || base[STREETS[s]].ip);
+        if (!sizes.length || Math.min(...sizes.map((x) => Math.abs(x - f))) > 1 / 3) offTree = true;
+      }
+      running += a.amount;
+    }
+  }
+  const addSizes = exact || offTree;
+  // The sizes the hand used, so its own bets are in the tree.
+  for (let s = 1; s <= 3 && addSizes; s++) {
     const name = STREETS[s];
     let running = streetStart(hand, s).pot;
     let last = 0;
@@ -369,7 +419,7 @@ export function postflopSpot(hand, pre, pack, { rake } = {}) {
     bets,
     rake: rake || pack.config.rake || { rate: 0, cap_bb: 0 },
   };
-  return { spot, board: hand.board.slice(0, 3).join(""), players: { oop: who.oop, ip: who.ip }, hero: who.hero, added };
+  return { spot, board: hand.board.slice(0, 3).join(""), players: { oop: who.oop, ip: who.ip }, hero: who.hero, added, tree: addSizes ? "exact" : "library", offTree };
 }
 
 /** Index of the solve's action for a postflop action of the hand, or -1. */

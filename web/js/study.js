@@ -10,7 +10,7 @@ import { parseFlop, renameSuits, invertMap, sortFlop, shuffleSuits, flopShares }
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import { renderSimple } from "./simplifyview.js";
 import { turnSpot, solveSubgame, subgameNode } from "./subgame.js";
-import { spotOptions } from "./spotlist.js";
+import { depthPicker } from "./spotlist.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = (x, digits = 0) => `${(x * 100).toFixed(digits)}%`;
@@ -50,6 +50,7 @@ export async function initStudy(root, { onOpenSolver } = {}) {
   root.innerHTML = `
     <div class="study">
       <aside class="panel controls">
+        <label>Stacks <select id="st-depth"></select></label>
         <label>Spot <select id="st-spot"></select></label>
         <div class="flopinput">
           <label>Flop <input id="st-flop" list="st-flops" placeholder="Kh8d3c" autocomplete="off" spellcheck="false"></label>
@@ -81,9 +82,8 @@ export async function initStudy(root, { onOpenSolver } = {}) {
     root.querySelector(".study").innerHTML = `<p class="panel">No solved flops yet. Run <code>python3 scripts/build_library.py</code>.</p>`;
     return;
   }
-  const spotSel = root.querySelector("#st-spot");
-  spotSel.innerHTML = spotOptions(spots);
-  spotSel.onchange = () => selectSpot(root, spotSel.value, state.asked);
+  state.picker = depthPicker(root.querySelector("#st-depth"), root.querySelector("#st-spot"), spots,
+    (id) => selectSpot(root, id, state.asked));
   const input = root.querySelector("#st-flop");
   input.onchange = () => askFlop(root, input.value);
   // Picking a solved flop from the list opens it straight away.
@@ -93,7 +93,7 @@ export async function initStudy(root, { onOpenSolver } = {}) {
   };
   root.querySelector("#st-random").onclick = () => askFlop(root, randomSolvedFlop(state.spot));
   wireModeTabs(root.querySelector("#st-mode"), view, () => redraw(root));
-  await selectSpot(root, spots[0].id);
+  await selectSpot(root, root.querySelector("#st-spot").value || spots[0].id);
 }
 
 /**
@@ -129,7 +129,7 @@ function randomSolvedFlop(spot) {
 
 async function selectSpot(root, spotId, flop) {
   state.spot = state.index.spots.find((s) => s.id === spotId);
-  root.querySelector("#st-spot").value = spotId;
+  state.picker?.setSpot(spotId);
   root.querySelector("#st-flops").innerHTML = state.spot.flops.map((f) => `<option value="${f.flop}">`).join("");
   return askFlop(root, flop || state.spot.flops[0].flop, { force: true });
 }

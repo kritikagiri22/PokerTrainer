@@ -29,3 +29,51 @@ export function spotOptions(spots) {
       .join("")}</optgroup>`)
     .join("");
 }
+
+/** The stack depths the spots come at, smallest first. */
+export function spotDepths(spots) {
+  return [...new Set(spots.map((s) => s.depth_bb ?? 100))].sort((a, b) => a - b);
+}
+
+const depthWords = (bb) => `${Math.round(bb * 10) / 10}bb`;
+
+/**
+ * A depth <select> that filters a spot <select>: picking a depth lists that depth's spots and keeps
+ * the same seats and pot when that depth has them. With one depth the depth picker hides.
+ * `onSpot(id)` runs when the chosen spot changes. Returns {setSpot(id), depth()}.
+ */
+export function depthPicker(depthSel, spotSel, spots, onSpot) {
+  const depths = spotDepths(spots);
+  const label = depthSel.closest("label") || depthSel;
+  label.hidden = depths.length < 2;
+  const count = (d) => spots.filter((s) => (s.depth_bb ?? 100) === d).length;
+  depthSel.innerHTML = depths.map((d) => `<option value="${d}">${depthWords(d)} · ${count(d)} spots</option>`).join("");
+  let depth = depths.includes(100) ? 100 : depths[0];
+  const fill = () => {
+    spotSel.innerHTML = spotOptions(spots.filter((s) => (s.depth_bb ?? 100) === depth));
+  };
+  const setDepth = (d, family) => {
+    depth = d;
+    depthSel.value = String(d);
+    fill();
+    const same = spots.find((s) => (s.depth_bb ?? 100) === d && s.family === family);
+    if (same) spotSel.value = same.id;
+    return spotSel.value;
+  };
+  depthSel.onchange = () => {
+    const family = spots.find((s) => s.id === spotSel.value)?.family;
+    onSpot(setDepth(Number(depthSel.value), family));
+  };
+  spotSel.onchange = () => onSpot(spotSel.value);
+  fill();
+  depthSel.value = String(depth);
+  return {
+    setSpot(id) {
+      const spot = spots.find((s) => s.id === id);
+      if (!spot) return;
+      if ((spot.depth_bb ?? 100) !== depth) setDepth(spot.depth_bb ?? 100, spot.family);
+      spotSel.value = id;
+    },
+    depth: () => depth,
+  };
+}

@@ -38,8 +38,10 @@ web/data/library/<spot>/reports.json has the strategy summaries the Reports tab 
 """
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -124,12 +126,43 @@ def report_of(sol):
 
 
 PUBLIC = ("id", "name", "description", "oop", "ip", "aggressor", "pot_type", "family", "depth_bb", "spr",
-          "bet_band", "line", "chart", "share", "pot_bb", "stack_bb", "ranges", "bets", "rake")
+          "bet_band", "line", "chart", "chart_hash", "share", "pot_bb", "stack_bb", "ranges", "bets", "rake")
+
+
+def current_flops(spot):
+    """The spot's solved flops whose files match it now (stale files are left out), from the
+    stamps that reports.json keeps, or the files themselves."""
+    sid = spot["id"]
+    try:
+        reports = json.loads((LIBRARY / sid / "reports.json").read_text())["flops"]
+    except (OSError, ValueError, KeyError):
+        reports = {}
+    out = set()
+    for flop in solved_flops(sid):
+        r = reports.get(flop)
+        if r and r.get("mtime") == round(packed_path(sid, flop).stat().st_mtime):
+            stamp = r.get("stamp")
+        else:
+            stamp = libformat.read_header(packed_path(sid, flop).read_bytes()).get("stamp")
+        if is_current(stamp, spot):
+            out.add(flop)
+    return out
+
+
+# The compact index (counts instead of flop lists) needs an app that reads format 2; until every
+# copy of the app does, the index keeps listing each spot's flops as format 1 did.
+COMPACT_INDEX = False
 
 
 def write_index(spots=None, quiet=False):
     """Rewrites index.json and every spot's reports.json from the packed files. Reports already
-    in a spot's reports.json are kept unless their file changed since."""
+    in a spot's reports.json are kept unless their file changed since.
+
+    Every spot says `count`, how many flops are solved, and lists them in `flops`. With
+    COMPACT_INDEX (format 2) a spot whose solved flops are the first `count` of the solving order
+    (the usual case) leaves the list out, and any other lists them by name only. `stamp` is what the spot's solves are made
+    from now and `stale` how many of its files were made from something else (out of date until
+    they're solved again)."""
     spots = spots or load_spots()
     order = read_order()
     rank = {f: i for i, (f, _, _) in enumerate(order)}
@@ -142,7 +175,7 @@ def write_index(spots=None, quiet=False):
             old = json.loads(path.read_text())["flops"]
         except (OSError, ValueError, KeyError):
             old = {}
-        flops, reports = [], {}
+        reports, stale = {}, 0
         for flop in files:
             mtime = round(packed_path(sid, flop).stat().st_mtime)
             prev = old.get(flop)
@@ -152,25 +185,43 @@ def write_index(spots=None, quiet=False):
                 sol = libformat.unpack(packed_path(sid, flop).read_bytes())
                 reports[flop] = {"mtime": mtime, "exploitability_pct": sol["exploitability_pct"],
                                  "solve_seconds": sol.get("solve_seconds"), "nodes": report_of(sol)}
-            flops.append({"flop": flop, "exploitability_pct": reports[flop]["exploitability_pct"]})
+                if sol.get("stamp"):
+                    reports[flop]["stamp"] = sol["stamp"]
+            stale += not is_current(reports[flop].get("stamp"), spot)
         if files:
             path.write_text(json.dumps({"spot": sid, "flops": reports}, separators=(",", ":")) + "\n")
         entry = {k: spot[k] for k in PUBLIC if k in spot}
         entry.setdefault("rake", {"rate": 0, "cap_bb": 0})
-        entry["flops"] = flops
+        entry.setdefault("family", spot_family(sid))
+        entry.setdefault("depth_bb", 100)
+        entry["count"] = len(files)
+        if COMPACT_INDEX:
+            if files != [f for f, _, _ in order[:len(files)]]:
+                entry["flops"] = files
+        else:
+            entry["flops"] = [{"flop": f} for f in files]
+        entry["stamp"] = stamp_of(spot)
+        if stale:
+            entry["stale"] = stale
         entries.append(entry)
     LIBRARY.mkdir(parents=True, exist_ok=True)
     index = {
-        "format": 1,
+        "format": 2 if COMPACT_INDEX else 1,
         "about": "Written by scripts/build_library.py. flops lists every flop that differs up to suits, "
-                 "in solving order, with how many of the 22,100 flops it stands for.",
+                 "in solving order, with how many of the 22,100 flops it stands for. Each spot has its first "
+                 "`count` flops solved, or lists them in `flops`.",
         "spots": entries,
         "flops": [[f, c] for f, c, _ in order],
     }
     (LIBRARY / "index.json").write_text(json.dumps(index, separators=(",", ":")) + "\n")
     if not quiet:
-        total = sum(len(e["flops"]) for e in entries)
+        total = sum(e["count"] for e in entries)
         print(f"index.json: {len(entries)} spots, {total} solved flops", flush=True)
+
+
+def spot_family(spot_id):
+    """btn_vs_bb_srp for btn_vs_bb_srp_150bb: the seats and the pot, without the depth."""
+    return re.sub(r"_\d+bb$", "", spot_id)
 
 
 def estimate_seconds(spot, flop):
@@ -214,15 +265,38 @@ def solve(spot, flop, args):
             cmd += ["--threads", str(args.threads)]
         if subprocess.run(cmd).returncode != 0:
             return False
-    write_packed(spot["id"], flop, json.loads(master.read_text()))
+    write_packed(spot["id"], flop, json.loads(master.read_text()), spot)
     return True
 
 
-def write_packed(spot_id, flop, sol):
+# Bump when a change to pt-solver changes what a flop solve comes out as, so every packed file
+# made before it shows as out of date.
+SOLVER_VERSION = 1
+# What a solve depends on: the spot's pot, stacks, ranges, bets and rake.
+STAMPED = ("pot_bb", "stack_bb", "ranges", "bets", "rake")
+
+
+def stamp_of(spot):
+    """What a spot's solves are made from: a hash of the fields that change a solve, the preflop
+    chart's hash and the solver version. Packed files carry it; a file whose stamp differs from
+    its spot's is out of date and gets solved again."""
+    fields = json.dumps({k: spot.get(k) for k in STAMPED}, sort_keys=True, separators=(",", ":"))
+    out = {"spot": hashlib.sha256(fields.encode()).hexdigest()[:12], "solver": SOLVER_VERSION}
+    if spot.get("chart_hash"):
+        out["chart"] = spot["chart_hash"]
+    return out
+
+
+def is_current(stamp, spot):
+    """Whether a packed file's stamp matches its spot. Files from before stamps count as current."""
+    return not stamp or stamp == stamp_of(spot)
+
+
+def write_packed(spot_id, flop, sol, spot=None):
     out = packed_path(spot_id, flop)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_bytes(libformat.pack(sol, spot_id))
+    tmp.write_bytes(libformat.pack(sol, spot_id, stamp_of(spot) if spot else None))
     os.replace(tmp, out)
 
 
@@ -231,7 +305,7 @@ def repack(spots):
     n = 0
     for spot in spots:
         for master in sorted((MASTERS / spot["id"]).glob("*.json")):
-            write_packed(spot["id"], master.stem, json.loads(master.read_text()))
+            write_packed(spot["id"], master.stem, json.loads(master.read_text()), spot)
             n += 1
     print(f"repacked {n} solves", flush=True)
 
@@ -291,7 +365,8 @@ def main():
         sys.exit("solver not built: run `cargo build --release` in solver/")
 
     seconds = {}
-    done = {s["id"]: (set() if args.force else solved_flops(s["id"])) for s in spots}
+    # Out-of-date files (made from another chart, tree or solver) count as unsolved.
+    done = {s["id"]: (set() if args.force else current_flops(s)) for s in spots}
     started = time.time()
     count = 0
     while True:
