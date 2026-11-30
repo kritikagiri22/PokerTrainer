@@ -1,0 +1,180 @@
+# Grows the solution library on AWS spot VMs, like .github/workflows/gcloud-library.yml does on
+# Google Cloud. Edit .github/aws-run.json and push it to library-build (or run this workflow by
+# hand) to start a run. One job builds pt-solver, splits the spots across VMs
+# (scripts/plan_shards.py) and starts them; each VM solves its spots (scripts/aws/solve_vm.sh),
+# copies the packed files to S3 as it goes and shuts down, which deletes it. Once a run's VMs are
+# gone, run this workflow by hand with collect set to the run id (such as r46357865971): it copies
+# the files into the library-data branch, rewrites the index and books what the run really cost.
+#
+# Needs the repository secrets AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, an access key of an IAM
+# user with the policy in scripts/aws/github-policy.json. The first run makes the bucket
+# pokertrainer-library-<account id> and the role the VMs run as (pokertrainer-library-vm, which
+# can only reach that bucket).
+#
+# Spending is capped the same way as on Google Cloud (scripts/gcloud/budget.py): a run starts only
+# if its worst case plus every earlier run's stays within budget_usd. price_per_hour is also the
+# highest spot price the VMs accept, so no VM can cost more than it.
+name: Library on AWS
+
+on:
+  push:
+    branches: [library-build]
+    paths: [".github/aws-run.json"]
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: "Only collect the files of an earlier run (its id) into library-data"
+        required: false
+
+env:
+  RUN_FILE: .github/aws-run.json
+  ROLE: pokertrainer-library-vm
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aws-library-${{ github.sha }}-${{ github.event.inputs.collect }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    if: github.event.inputs.collect == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets and the run file
+        env:
+          KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::Add the AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY secrets to run on AWS (see the top of this file)"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          elif python3 -c "import json, sys; sys.exit(0 if json.load(open('$RUN_FILE')).get('spots') else 1)"; then
+            echo "SKIP=" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No spots in $RUN_FILE"
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - if: env.SKIP == ''
+        uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - if: env.SKIP == ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      - if: env.SKIP == ''
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            solver/target
+          key: solver-${{ runner.os }}-${{ hashFiles('solver/Cargo.lock', 'solver/src/**') }}
+          restore-keys: solver-${{ runner.os }}-
+      - if: env.SKIP == ''
+        name: Build pt-solver
+        working-directory: solver
+        run: cargo build --release --bin pt-solver
+      - if: env.SKIP == ''
+        name: Start the VMs
+        run: |
+          set -eu
+          RUN="r${{ github.run_id }}"
+          cfg() { python3 -c "import json; print(json.load(open('$RUN_FILE')).get('$1', '$2'))"; }
+          REGION=$(cfg region us-east-1); export AWS_DEFAULT_REGION=$REGION
+          TYPES=$(cfg machine_types "c6a.2xlarge c7a.2xlarge c6i.2xlarge m6a.2xlarge")
+          MAX=$(cfg max_flops ''); HOURS=$(cfg hours 8); PRICE=$(cfg price_per_hour 0.2)
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          BUCKET="pokertrainer-library-$ACCOUNT"
+          aws s3api head-bucket --bucket "$BUCKET" 2> /dev/null || aws s3 mb "s3://$BUCKET"
+          # The role the VMs run as: it can only read and write the bucket.
+          if ! aws iam get-instance-profile --instance-profile-name "$ROLE" > /dev/null 2>&1; then
+            aws iam create-role --role-name "$ROLE" --assume-role-policy-document \
+              '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}' > /dev/null
+            aws iam put-role-policy --role-name "$ROLE" --policy-name bucket --policy-document \
+              "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:ListBucket\"],\"Resource\":[\"arn:aws:s3:::$BUCKET\",\"arn:aws:s3:::$BUCKET/*\"]}]}"
+            aws iam create-instance-profile --instance-profile-name "$ROLE" > /dev/null
+            aws iam add-role-to-instance-profile --instance-profile-name "$ROLE" --role-name "$ROLE"
+            sleep 15  # a new instance profile takes a moment to reach EC2
+          fi
+          aws s3 cp --quiet solver/target/release/pt-solver "s3://$BUCKET/runs/$RUN/pt-solver"
+          python3 scripts/plan_shards.py --run "$RUN_FILE" --library data > shards.json
+          # The spending cap: this run at its worst, plus every earlier run, within budget_usd.
+          aws s3 cp --quiet "s3://$BUCKET/spent.json" spent.json 2> /dev/null || echo '{"runs": {}}' > spent.json
+          python3 scripts/gcloud/budget.py "$RUN_FILE" shards.json spent.json "$RUN"
+          aws s3 cp --quiet spent.json "s3://$BUCKET/spent.json"
+          echo "::notice::Run $RUN. Collect it with this workflow's collect input once its VMs are gone (at most $HOURS h + 30 min)."
+          AMI=$(aws ec2 describe-images --owners 099720109477 --filters \
+            "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" "Name=state,Values=available" \
+            --query 'sort_by(Images, &CreationDate)[-1].ImageId' --output text)
+          set +e
+          python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
+          while read -r SHARD SPOTS; do
+            NAME="library-$RUN-$SHARD"
+            { echo '#!/usr/bin/env bash'
+              printf '%s=%q\n' RUN "$RUN" BUCKET "$BUCKET" REGION "$REGION" SPOTS "$SPOTS" HOURS "$HOURS" \
+                MAX "$MAX" REPO "${{ github.repository }}" REF "${{ github.ref_name }}" NAME "$NAME"
+              tail -n +2 scripts/aws/solve_vm.sh; } > user-data.sh
+            # A one-time spot VM that's deleted when it shuts down or AWS takes it back, at no more
+            # than price_per_hour. If a machine type has no capacity, the next one.
+            for T in $TYPES; do
+              aws ec2 run-instances --image-id "$AMI" --instance-type "$T" --count 1 \
+                --instance-market-options "{\"MarketType\":\"spot\",\"SpotOptions\":{\"MaxPrice\":\"$PRICE\",\"SpotInstanceType\":\"one-time\",\"InstanceInterruptionBehavior\":\"terminate\"}}" \
+                --instance-initiated-shutdown-behavior terminate \
+                --iam-instance-profile "Name=$ROLE" \
+                --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
+                --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=library-run,Value=$RUN}]" \
+                --user-data file://user-data.sh --query 'Instances[0].InstanceId' --output text \
+                < /dev/null && { echo "shard $SHARD on $T: $SPOTS"; break; }
+              echo "::warning::shard $SHARD didn't start on $T"
+            done
+          done
+
+  collect:
+    if: github.event.inputs.collect != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      - name: Copy the solves into the library
+        run: |
+          set -u
+          RUN="${{ github.event.inputs.collect }}"
+          REGION=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('region', 'us-east-1'))")
+          export AWS_DEFAULT_REGION=$REGION
+          LEFT=$(aws ec2 describe-instances --filters "Name=tag:library-run,Values=$RUN" \
+            "Name=instance-state-name,Values=pending,running,stopping,shutting-down" --query 'length(Reservations[].Instances[])' --output text)
+          if [ "$LEFT" != "0" ]; then
+            echo "::error::$LEFT VMs of $RUN are still running; collect it once they're gone"
+            exit 1
+          fi
+          BUCKET="pokertrainer-library-$(aws sts get-caller-identity --query Account --output text)"
+          OUT="s3://$BUCKET/runs/$RUN"
+          aws s3 cp --quiet --recursive "$OUT/logs" logs 2> /dev/null && tail -n 3 logs/*.log || true
+          SPOTS=$(aws s3 ls "$OUT/data/" 2> /dev/null | awk '$1 == "PRE" {sub("/$", "", $2); print $2}' | tr '\n' ' ')
+          [ -n "$SPOTS" ] && aws s3 sync --quiet "$OUT/data" data
+          python3 scripts/build_library.py --index-only --library data
+          # Only this run's spots, the index and the reports: a retry in push_library.sh starts from
+          # the newest tip, and pushing everything would put back older copies of other machines' files.
+          scripts/push_library.sh data "Solve on AWS ($RUN)" $SPOTS index.json '*/reports.json' || exit 1
+          # Book what the run really cost instead of its worst case.
+          aws s3 cp --quiet --recursive "$OUT/usage" usage 2> /dev/null || true
+          aws s3 cp --quiet "s3://$BUCKET/spent.json" spent.json
+          python3 scripts/aws/settle.py "$RUN_FILE" usage spent.json "$RUN"
+          aws s3 cp --quiet spent.json "s3://$BUCKET/spent.json"
+          aws s3 rm --quiet --recursive "$OUT"

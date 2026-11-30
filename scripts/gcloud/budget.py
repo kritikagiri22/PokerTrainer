@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The spending cap of Google Cloud library runs.
+"""The spending cap of cloud library runs (Google Cloud, and AWS with scripts/aws/settle.py).
 
     python3 scripts/gcloud/budget.py RUN_FILE SHARDS_JSON SPENT_JSON RUN_ID
 
@@ -31,4 +31,5 @@ if before + worst > budget:
           f"budget. Use fewer VMs or hours, or raise budget_usd in {run_file}.")
     sys.exit(1)
 spent["runs"][run_id] = worst
+spent.setdefault("vms", {})[run_id] = len(shards)
 json.dump(spent, open(spent_file, "w"), indent=1)

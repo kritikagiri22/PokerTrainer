@@ -818,6 +818,16 @@ which is set above Google's spot price for the VM and its disk) plus the worst c
 earlier run stays within `budget_usd`; `scripts/gcloud/budget.py` keeps the running total in the
 bucket's `spent.json`.
 
+AWS works the same way: `.github/workflows/aws-library.yml` starts spot VMs when
+`.github/aws-run.json` changes (`machine_types` lists 8-core types to try in order, `region`
+where), each VM runs `scripts/aws/solve_vm.sh`, copies its files to S3 and shuts down, which
+deletes it, and running the workflow by hand with `collect` set to the run id brings the files
+into `library-data`. It needs the secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of an
+IAM user with the policy in `scripts/aws/github-policy.json`; the first run makes the bucket and
+the role the VMs run as. The spending cap is the same, and `price_per_hour` is also the highest
+spot price the VMs accept. Collecting a run books what its VMs really ran (`scripts/aws/settle.py`)
+instead of the worst case, so the cap isn't used up by time the VMs didn't run.
+
 ### Add your own spot
 
 `python3 scripts/make_spots.py` writes the spots from a chart: `--chart` picks another one
