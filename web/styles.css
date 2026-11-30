@@ -927,6 +927,34 @@ label.sp-day input { width: auto; margin: 0; }
 .sp-over { border-color: var(--accent); }
 @media (max-width: 600px) { .sp-tasks li { grid-template-columns: auto minmax(0, 1fr); } .sp-tasks li button { grid-column: 2; justify-self: start; } }
 
+/* Variance tab */
+.vr-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .vr-grid { grid-template-columns: minmax(0, 1fr); } .vr-main { order: -1; } }
+.vr-main { display: grid; gap: 16px; min-width: 0; }
+.vr-form { display: grid; gap: 2px; }
+.vr-form label small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 2px; }
+.vr-form label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 8px; }
+.vr-form label.check input { width: auto; margin: 0; }
+.vr-form > small.hint { display: block; margin-bottom: 8px; }
+.vr-actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.vr-actions button { width: auto; margin: 0; }
+.vr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.vr-cards p { margin: 0 0 8px; }
+.vr-table tr.ok td { color: var(--good); }
+.pg-plot .vr-wide { fill: var(--accent); fill-opacity: 0.12; stroke: none; }
+.pg-plot .vr-mid { fill: var(--accent); fill-opacity: 0.22; stroke: none; }
+.pg-plot .vr-run { fill: none; stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 1; }
+.pg-plot .vr-exp { fill: none; stroke: var(--text); stroke-opacity: 0.6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.pg-plot .vr-broke { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.pg-plot .vr-broke-label { fill: var(--bad); }
+.vr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.vr-k { display: inline-block; width: 16px; height: 10px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
+.vr-k.mid { background: color-mix(in srgb, var(--accent) 34%, transparent); }
+.vr-k.wide { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vr-k.exp { height: 0; border-top: 2px dashed var(--text); opacity: 0.6; border-radius: 0; }
+.vr-k.run { height: 0; border-top: 1px solid var(--muted); border-radius: 0; }
+.vr-k.broke { height: 0; border-top: 2px dashed var(--bad); border-radius: 0; }
+.vr-k.med { height: 0; border-top: 2px solid var(--accent); border-radius: 0; }
 /* Cheat sheets */
 .sheets { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .sheets { grid-template-columns: minmax(0, 1fr); } }
