@@ -11,6 +11,7 @@ import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsvi
 import { initBankroll, refreshBankroll } from "./bankrollview.js";
 import { initOpponents, refreshOpponents } from "./opponentsview.js";
 import { initPlay } from "./playview.js";
+import { initRangeBuilder } from "./rangebuilderview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
@@ -23,6 +24,7 @@ const views = {
   reports: document.getElementById("view-reports"),
   simplify: document.getElementById("view-simplify"),
   pfsolver: document.getElementById("view-pfsolver"),
+  builder: document.getElementById("view-builder"),
   solver: document.getElementById("view-solver"),
   multiway: document.getElementById("view-multiway"),
   ranges: document.getElementById("view-ranges"),
@@ -109,6 +111,7 @@ async function drill(spec) {
 }
 
 function start(name) {
+  if (name === "builder") return initRangeBuilder(views.builder, { onOpenPreflop: openPreflop, onDrill: drill });
   if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
   if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
   if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
