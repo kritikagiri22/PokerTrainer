@@ -25,7 +25,10 @@ mkdir -p app/solver/target/release
 gcloud storage cp -q "$OUT/pt-solver" app/solver/target/release/pt-solver || done_ "no pt-solver in $OUT"
 chmod +x app/solver/target/release/pt-solver
 
-sync() { for s in $SPOTS; do [ -d "data/$s" ] && gcloud storage rsync -q -r "data/$s" "$OUT/data/$s"; done; }
+sync() {
+  for s in $SPOTS; do [ -d "data/$s" ] && gcloud storage rsync -q -r "data/$s" "$OUT/data/$s"; done
+  gcloud storage cp -q "$WORK.log" "$OUT/logs/$NAME.log" 2>/dev/null
+}
 ( while sleep 300; do sync; done ) &
 SYNCER=$!
 
