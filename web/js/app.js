@@ -16,12 +16,14 @@ import { initPlan, refreshPlan } from "./planview.js";
 import { initSheets } from "./cheatsheetview.js";
 import { initRangeBuilder } from "./rangebuilderview.js";
 import { initExploits, refreshExploits } from "./exploitview.js";
+import { initLive, refreshLive } from "./liveview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
   play: document.getElementById("view-play"),
   progress: document.getElementById("view-progress"),
   plan: document.getElementById("view-plan"),
+  live: document.getElementById("view-live"),
   hands: document.getElementById("view-hands"),
   bankroll: document.getElementById("view-bankroll"),
   variance: document.getElementById("view-variance"),
@@ -59,6 +61,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "progress") return started[name].then(() => refreshProgress());
   if (refresh && name === "plan") return started[name].then(() => refreshPlan());
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
+  if (refresh && name === "live") return started[name].then(() => refreshLive());
   if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
   if (refresh && name === "exploits") return started[name].then(() => refreshExploits());
   if (refresh && name === "variance") return started[name].then(() => refreshVariance());
@@ -138,6 +141,7 @@ function start(name) {
   if (name === "variance") return initVariance(views.variance, { onOpenBankroll: () => show("bankroll") });
   if (name === "exploits") return initExploits(views.exploits, { onDrill: drill, onOpenHand: showHand, onSolve: solveInSolver });
   if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
+  if (name === "live") return initLive(views.live, { onOpenHand: showHand });
   if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
   return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
 }

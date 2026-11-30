@@ -1,5 +1,7 @@
 // Reads hand histories as the poker sites write them: PokerStars (including Zoom) and GGPoker
-// (PokerCraft exports). Other sites that copy the PokerStars format often work too.
+// (PokerCraft exports). Other sites that copy the PokerStars format often work too, and so do the
+// live hands you log in the Live tab (live.js writes them in the same format, with a "Live Hand"
+// header and Note, Tags and Session lines after the summary).
 //
 // parseHands(text) -> {hands, skipped: [{id, reason}]}
 //
@@ -11,6 +13,8 @@
 //               amount (put in by this action), to (the player's total on the street), allin}],
 //    board: ["Jd", "6s", ...], pot, rake, won: {name: bb}, returned: {name: bb}, shown: {name: "AhKd"},
 //    invested: {name: bb}, net (the hero's result), raw (the original text)}
+//   Live hands also have note, tags, session (the live session's id) and anon (the players you
+//   didn't name, called by their position, who aren't the same person from hand to hand).
 // Cash games of No-Limit Hold'em only: tournaments and other games are skipped with a reason.
 
 const RANKS = "23456789TJQKA";
@@ -34,7 +38,9 @@ export function holeString(cards) {
   return [...cards].sort((a, b) => id(b) - id(a)).join("");
 }
 
-const HEADER = /^\s*(?:PokerStars(?: Zoom| Home Game)? Hand|Poker Hand|Hand) #/;
+const HEADER = /^\s*(?:PokerStars(?: Zoom| Home Game)? Hand|Poker Hand|Live Hand|Hand) #/;
+/** The position names live.js gives players you didn't name. */
+const POSITION_NAME = /^(UTG(\+\d)?|LJ|HJ|CO|BTN|SB|BB)$/;
 
 /** Splits a file into one text per hand. */
 export function splitHands(text) {
@@ -76,7 +82,7 @@ export function parseHand(text) {
   const head = lines[0] || "";
   const idm = /#\s*([A-Za-z]*\d+)\s*:?/.exec(head);
   const id = idm ? idm[1] : "";
-  const site = /^PokerStars/.test(head) ? "PokerStars" : /^Poker Hand #/.test(head) ? "GGPoker" : "Other";
+  const site = /^PokerStars/.test(head) ? "PokerStars" : /^Poker Hand #/.test(head) ? "GGPoker" : /^Live Hand #/.test(head) ? "Live" : "Other";
   const fail = (reason) => ({ id, reason });
   if (!id) return fail("No hand number in the first line.");
   if (/Tournament|Tourney|\bTM\d/.test(head)) return fail("Tournament hand (only cash games are read).");
@@ -242,6 +248,12 @@ export function parseHand(text) {
         hand.rake = round(fees);
       } else if (!hand.board.length && (m = /^Board \[([^\]]+)\]/.exec(line))) {
         hand.board = m[1].split(/\s+/).map(normCard).filter(Boolean);
+      } else if (site === "Live" && (m = /^Note: (.*)$/.exec(line))) {
+        hand.note = m[1].slice(0, 500);
+      } else if (site === "Live" && (m = /^Tags: (.*)$/.exec(line))) {
+        hand.tags = m[1].split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+      } else if (site === "Live" && (m = /^Session: (\S+)$/.exec(line))) {
+        hand.session = m[1].slice(0, 40);
       }
       continue;
     }
@@ -256,6 +268,7 @@ export function parseHand(text) {
   for (const p of hand.players) delete p.dealt;
 
   if (!hand.hero) return fail("No hole cards for you in this hand (were you sitting out?).");
+  if (site === "Live") hand.anon = hand.players.map((p) => p.name).filter((n) => n !== hand.hero && POSITION_NAME.test(n));
   hand.net = round((hand.won[hand.hero] || 0) - (hand.invested[hand.hero] || 0));
   return { hand };
 }

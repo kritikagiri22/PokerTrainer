@@ -75,6 +75,7 @@ export async function refreshBankroll() {
   try {
     rows = await D.loadRows();
   } catch {}
+  state.rows = rows;
   state.hand = B.handSessions(rows);
   render();
 }
@@ -86,7 +87,7 @@ function save() {
 // ---- What's shown ------------------------------------------------------------------------------
 
 function everything() {
-  return B.allSessions(state.data, state.hand);
+  return B.allSessions(state.data, state.hand, state.rows || []);
 }
 
 function windowBounds(list) {
@@ -269,7 +270,7 @@ function listHtml(list) {
         <td>${s.mins ? hoursText(s.mins) : "–"}<small>${s.hands ? plural(s.hands, "hand") : ""}</small></td>
         <td class="${upDown(s.money)}">${B.money(s.money, s.cur, { sign: true })}<small>${signed(s.netBb)}bb</small></td>
         <td>${s.hands ? signed((s.netBb / s.hands) * 100) : "–"}</td>
-        <td>${s.auto ? (s.graded ? `${s.mistakes}<small>${s.lossBb.toFixed(1)}bb lost</small>` : "–") : `<span class="meta">logged</span>`}</td>
+        <td>${s.auto ? (s.graded ? `${s.mistakes}<small>${s.lossBb.toFixed(1)}bb lost</small>` : "–") : s.logged ? `${s.mistakes}<small>in ${plural(s.logged, "logged hand")}</small>` : `<span class="meta">logged</span>`}</td>
       </tr>${s.id === state.open ? `<tr class="br-detailrow"><td colspan="6">${detailHtml(s)}</td></tr>` : ""}`).join("")}</tbody>
     </table></div>
     ${list.length > page.length ? `<button class="link" data-act="more">Show ${Math.min(PAGE, list.length - page.length)} more</button>` : ""}`;
@@ -289,6 +290,7 @@ function detailHtml(s) {
       <p>${esc(dateText(s.t))}, ${timeText(s.t)}${s.mins ? ` for ${hoursText(s.mins)}` : ""} · ${esc(s.venue === "live" ? "Live" : "Online")}${s.site ? ` at ${esc(s.site)}` : ""} ·
         bought in for ${B.money(s.buyin, s.cur)}, cashed out ${B.money(s.cashout, s.cur)}${s.hands ? ` · ${plural(s.hands, "hand")}` : ""}</p>
       ${s.note ? `<p class="br-notetext">${esc(s.note)}</p>` : ""}
+      ${s.logged ? loggedHandsHtml(s) : ""}
       ${notes}
       <div class="br-actions"><button class="secondary" data-act="edit" data-id="${esc(s.id)}">Edit</button>
         <button class="link danger" data-act="delete" data-id="${esc(s.id)}">Delete this session</button></div>
@@ -313,6 +315,19 @@ function detailHtml(s) {
     </div>
     ${notes}
   </div>`;
+}
+
+/** The hands you logged at the table in the Live tab during a logged session, as the solver grades them. */
+function loggedHandsHtml(s) {
+  const costly = B.costliestHands(s, 4);
+  return `<div class="br-facts">
+      <div><span>Hands you logged</span><b>${s.logged}</b><small>in the Live tab</small></div>
+      <div><span>Graded decisions</span><b>${s.graded}</b><small>${s.mistakes} mistake${s.mistakes === 1 ? "" : "s"}, ${s.analyzed} hand${s.analyzed === 1 ? "" : "s"} analyzed after the flop</small></div>
+      <div><span>EV lost to mistakes</span><b>${s.lossBb.toFixed(1)}bb</b><small>${B.money(s.lossBb * s.bb, s.cur)}, in the hands you logged</small></div>
+    </div>
+    ${costly.length ? `<h4>Costliest hands you logged</h4><ul class="br-hands">${costly.map((h) => `<li><button class="link" data-act="hand" data-key="${esc(h.key)}">${cardsHtml(h.cards, "tiny")} ${esc(h.pos || "")}, ${timeText(h.t)}</button>
+      <span>${h.loss.toFixed(2)}bb lost · ${signed(h.net)}bb</span></li>`).join("")}</ul>` : ""}
+    ${s.mistakes && state.hooks.onDrill ? `<div class="br-actions"><button class="primary" data-act="drill" data-id="${esc(s.id)}">Drill this session's mistakes</button></div>` : ""}`;
 }
 
 // ---- Logging a session ---------------------------------------------------------------------------
