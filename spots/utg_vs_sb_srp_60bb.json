@@ -12,12 +12,12 @@
   "bet_band": "high",
   "line": "UTG raises to 2.5bb, SB calls",
   "chart": "60bb, no rake",
-  "share": 0.00743,
+  "share": 0.00913,
   "pot_bb": 6.0,
   "stack_bb": 57.5,
   "ranges": {
-    "oop": "AQs:0.092,AJs:0.999,ATs:0.911,A9s:0.001,KQs:0.905,KJs:0.015,KTs:0.001,QJs:0.998,QTs:0.018,JJ:0.001,JTs:0.039,TT:0.013,99:0.448,88,77,66:0.001",
-    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s:0.988,A6s:0.073,A5s:0.999,A4s:0.274,A3s:0.001,AKo,KK,KQs,KJs,KTs,K9s,K8s:0.997,K7s:0.669,K6s:0.01,K5s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s:0.998,Q8s:0.244,AJo,KJo,QJo:0.997,JJ,JTs,J9s:0.992,J8s:0.002,ATo:0.998,KTo:0.999,QTo:0.004,JTo:0.001,TT,T9s:0.935,T8s:0.001,K9o:0.001,99,88,77,66:0.27"
+    "oop": "AQs:0.079,AJs:0.996,ATs:0.992,A9s:0.001,KQs:0.971,KJs:0.022,KTs:0.002,QJs:0.994,QTs:0.017,JTs:0.231,TT:0.043,T9s:0.001,99:0.999,88,77:0.999,66:0.698",
+    "ip": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s:0.998,A6s:0.808,A5s:0.999,A4s:0.401,AKo,KK,KQs,KJs,KTs,K9s,K8s:0.997,K7s:0.934,K6s:0.03,K5s:0.001,AQo,KQo,QQ,QJs,QTs,Q9s:0.998,Q8s:0.286,AJo,KJo,QJo:0.996,JJ,JTs,J9s:0.983,ATo:0.999,KTo:0.998,QTo:0.002,TT,T9s:0.448,99,88,77,66:0.161"
   },
   "bets": {
     "flop": {
@@ -40,5 +40,5 @@
     "rate": 0.0,
     "cap_bb": 0.0
   },
-  "chart_hash": "7f0797a29a45"
+  "chart_hash": "d5d65e2d9eb6"
 }

@@ -12,12 +12,12 @@
   "bet_band": "medium",
   "line": "BTN raises to 2.5bb, BB 3-bets to 10bb, BTN 4-bets to 22bb, BB calls",
   "chart": "150bb, no rake",
-  "share": 0.00248,
+  "share": 0.00213,
   "pot_bb": 44.5,
   "stack_bb": 128.0,
   "ranges": {
-    "oop": "AQs:0.999,AJs:0.998,ATs:0.998,A9s:0.002,A8s:0.001,A5s:0.002,KQs:0.995,KJs:0.292,KTs:0.001,AQo:0.546,QQ:0.003,QJs:0.002,QTs:0.001,JJ:0.632,JTs:0.001,TT:0.719,T9s:0.001,99:0.998,98s:0.001,88:0.99,77:0.801",
-    "ip": "AA,AKs,A6s:0.001,A4s:0.021,A3s:0.31,A2s:0.499,AKo:0.998,KK:0.999,K9s:0.001,K8s:0.122,K7s:0.686,K6s:0.603,K5s:0.361,K4s:0.009,K3s:0.003,K2s:0.001,AQo:0.963,KQo:0.743,QQ:0.999,Q8s:0.001,AJo:0.358,KJo:0.659,QJo:0.001,JJ:0.835,ATo:0.397,KTo:0.005,TT:0.953,99:0.27"
+    "oop": "AQs,AJs,ATs,A9s:0.001,A5s:0.056,KQs:0.998,KJs:0.007,AQo:0.425,JJ:0.266,TT:0.827,99,88:0.999,77:0.674",
+    "ip": "AA,AKs,A5s:0.001,A4s:0.04,A3s:0.589,A2s:0.92,AKo,KK,K8s:0.022,K7s:0.058,K6s:0.946,K5s:0.684,K4s:0.112,K3s:0.006,AQo:0.997,KQo:0.629,QQ,Q8s:0.014,AJo:0.209,KJo:0.66,JJ:0.999,ATo:0.307,KTo:0.001,TT:0.811,99:0.002"
   },
   "bets": {
     "flop": {
@@ -40,5 +40,5 @@
     "rate": 0.0,
     "cap_bb": 0.0
   },
-  "chart_hash": "89280d3639cf"
+  "chart_hash": "eceb34af3c64"
 }

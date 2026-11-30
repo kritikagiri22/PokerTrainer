@@ -12,12 +12,12 @@
   "bet_band": "low",
   "line": "HJ raises to 2.5bb, BTN 3-bets to 7.5bb, HJ 4-bets to 18.75bb, BTN calls",
   "chart": "60bb, no rake",
-  "share": 0.0009,
+  "share": 0.00121,
   "pot_bb": 39.0,
   "stack_bb": 41.25,
   "ranges": {
-    "oop": "AA,AKs:0.998,ATs:0.005,A9s:0.001,AKo:0.197,KK:0.992,KJs:0.819,KTs:0.977,AQo:0.261,KQo:0.002,QQ:0.225,AJo:0.335,KJo:0.002,JJ:0.014,ATo:0.073,TT:0.993,99:0.085,66:0.302",
-    "ip": "AQs:0.282,AJs:0.002,AQo:0.083,JJ:0.001,TT:0.914,99:0.623,88:0.751"
+    "oop": "AA,AKs:0.999,AJs:0.001,ATs:0.001,A9s:0.005,A8s:0.002,A7s:0.001,AKo:0.608,KK:0.996,KQs:0.005,KJs:0.991,KTs:0.938,K9s:0.014,AQo:0.43,KQo:0.001,QQ:0.733,QJs:0.275,QTs:0.001,AJo:0.299,KJo:0.009,JJ:0.032,JTs:0.005,KTo:0.001,TT:0.983,99:0.001,77:0.001,66:0.001",
+    "ip": "AQs:0.247,AJs:0.007,ATs:0.002,KQs:0.001,AQo:0.467,JJ:0.003,TT:0.939,99:0.783,88:0.311"
   },
   "bets": {
     "flop": {
@@ -40,5 +40,5 @@
     "rate": 0.0,
     "cap_bb": 0.0
   },
-  "chart_hash": "7f0797a29a45"
+  "chart_hash": "d5d65e2d9eb6"
 }

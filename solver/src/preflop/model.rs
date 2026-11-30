@@ -17,15 +17,20 @@
 //! kicker height). Everything goes back to raw equity as the stack-to-pot ratio goes to zero,
 //! where the hand is simply all-in.
 //!
-//! The numbers are fit to postflop solves of eleven spots on 9 to 18 flops each: every hand
-//! class's average share of the pot against what the model predicts from its preflop equity
-//! against each hand in the other range. Six spots have hand-written ranges (BTN and CO opens
-//! against the BB, CO against a BTN call, SB against the BB, and 3-bet pots between BB and BTN
-//! and BTN and CO); five are the blind and button pots with both ranges taken from the bundled
-//! 100bb chart (BTN and SB opens called by the BB, and 3-bet pots BB vs BTN, SB vs BTN and BB
-//! vs SB), so the model is fit where the chart's own ranges meet. The fit explains about 84% of
-//! the variance between hand classes in single-raised pots and 88% in 3-bet pots;
-//! `scripts/fit_realization.py` reproduces it.
+//! The numbers are fit to postflop solves: every hand class's average share of the pot against
+//! what the model predicts from its preflop equity against each hand in the other range, one fit
+//! per pot type and stack depth, each an anchor at its stack-to-pot ratio ([`ANCHORS`]). At
+//! 100bb, eleven spots on 9 to 18 flops each: six with hand-written ranges (BTN and CO opens
+//! against the BB, CO against a BTN call, SB against the BB, and 3-bet pots between BB and BTN and
+//! BTN and CO) and five blind and button pots with both ranges from the 100bb chart (BTN and SB
+//! opens called by the BB, and 3-bet pots BB vs BTN, SB vs BTN and BB vs SB). At 40bb and 200bb,
+//! the same five chart pots from that depth's chart on 25 flops each, with the library's bet tree
+//! for their stack-to-pot ratio, pooled over two rounds (the charts the 100bb fit made, and the
+//! charts the first 40bb and 200bb fit made). That gives anchors at ratios from about 1.5 to 34, and the model
+//! reads between them on a log scale. The fits explain 84% to 93% of the variance between hand
+//! classes; `scripts/fit_realization.py` reproduces them, and `--check` compares a chart's own
+//! pots with the model (the gate a chart passes before it feeds the solution library). Fit at
+//! 100bb only, the model was off by up to 7.6% of the pot in 40bb 3-bet pots.
 //!
 //! Three-way pots use three-way all-in equity, plus two thirds of the heads-up position edge
 //! (from the first player to act to the last) and of the playability difference.
@@ -77,17 +82,17 @@ pub struct Anchor {
 /// The fits, by stack-to-pot ratio (`scripts/fit_realization.py` prints this list).
 pub const ANCHORS: &[Anchor] = &[
     // 3bp at 40bb, R2 0.93
-    Anchor { spr: 1.54, kind: Kind::ThreeBet, params: Params { alpha: 0.022, cubic: 11.679, position: 0.0148, initiative: 0.0606, play: [0.074, 0.217, 0.032, 0.240] } },
+    Anchor { spr: 1.54, kind: Kind::ThreeBet, params: Params { alpha: 0.393, cubic: 10.817, position: 0.0149, initiative: 0.0540, play: [0.060, 0.146, 0.031, 0.162] } },
     // 3bp at 100bb, R2 0.88
     Anchor { spr: 4.66, kind: Kind::ThreeBet, params: Params { alpha: 0.419, cubic: 20.316, position: 0.0580, initiative: 0.0414, play: [0.043, 0.124, 0.051, -0.030] } },
     // srp at 40bb, R2 0.88
-    Anchor { spr: 6.49, kind: Kind::SingleRaised, params: Params { alpha: 0.415, cubic: 15.542, position: 0.0501, initiative: 0.0156, play: [0.094, 0.120, 0.060, 0.119] } },
+    Anchor { spr: 6.49, kind: Kind::SingleRaised, params: Params { alpha: 0.328, cubic: 16.828, position: 0.0512, initiative: 0.0141, play: [0.090, 0.117, 0.045, 0.131] } },
     // 3bp at 200bb, R2 0.84
-    Anchor { spr: 9.64, kind: Kind::ThreeBet, params: Params { alpha: 0.000, cubic: 15.708, position: 0.0539, initiative: 0.0447, play: [0.088, 0.205, 0.047, 0.160] } },
+    Anchor { spr: 9.64, kind: Kind::ThreeBet, params: Params { alpha: 0.000, cubic: 16.975, position: 0.0548, initiative: 0.0295, play: [0.087, 0.201, 0.041, 0.156] } },
     // srp at 100bb, R2 0.84
     Anchor { spr: 16.75, kind: Kind::SingleRaised, params: Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] } },
-    // srp at 200bb, R2 0.88
-    Anchor { spr: 34.37, kind: Kind::SingleRaised, params: Params { alpha: 0.163, cubic: 17.345, position: 0.0489, initiative: 0.0138, play: [0.100, 0.134, 0.042, 0.166] } },
+    // srp at 200bb, R2 0.89
+    Anchor { spr: 34.37, kind: Kind::SingleRaised, params: Params { alpha: 0.193, cubic: 17.472, position: 0.0496, initiative: 0.0121, play: [0.094, 0.134, 0.036, 0.154] } },
 ];
 
 /// The rake rate the raked-game correction is fit at, and from which it applies in full.

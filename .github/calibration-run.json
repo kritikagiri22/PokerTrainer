@@ -1,6 +1,6 @@
 {
   "about": "What .github/workflows/calibration.yml solves when this file changes. See scripts/calibration/plan_calibration.py.",
-  "run": "The gate: the refit 40bb and 200bb charts' own blind and button pots, against the refit model",
+  "run": "Gate round 3: the six depth charts re-solved with the model fit to rounds 1 and 2, against that model",
   "spots": [
     "btn_vs_bb_srp_chart_40bb",
     "sb_vs_bb_srp_chart_40bb",

@@ -12,12 +12,12 @@
   "bet_band": "high",
   "line": "SB raises to 3bb, BB calls",
   "chart": "60bb, no rake",
-  "share": 0.20388,
+  "share": 0.20817,
   "pot_bb": 6.0,
   "stack_bb": 57.0,
   "ranges": {
-    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s:0.999,K2s:0.989,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s:0.999,Q3s:0.997,Q2s:0.835,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s,J5s,J4s:0.998,J3s:0.985,J2s:0.002,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s,T5s,T4s:0.999,T3s:0.007,A9o,K9o,Q9o,J9o,T9o,99,98s,97s,96s,95s,94s:0.097,93s:0.001,A8o,K8o:0.999,Q8o:0.999,J8o:0.999,T8o:0.999,98o:0.999,88,87s,86s,85s,84s:0.999,83s:0.001,A7o,K7o:0.994,Q7o:0.014,J7o:0.003,T7o:0.01,97o:0.193,87o:0.993,77,76s,75s,74s,73s:0.006,A6o:0.999,K6o:0.002,86o:0.001,76o:0.003,66,65s,64s,63s:0.99,A5o:0.997,55,54s,53s:0.999,52s:0.001,A4o:0.152,44,43s:0.996,33,22",
-    "ip": "A9s,A8s,A7s,A6s:0.999,A5s,A4s:0.999,A3s:0.989,A2s:0.021,KJs:0.997,KTs,K9s,K8s,K7s,K6s,K5s,K4s:0.999,K3s:0.998,K2s:0.96,KQo:0.314,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.999,Q2s:0.603,KJo:0.731,QJo:0.999,JTs,J9s,J8s,J7s,J6s,J5s,J4s,J3s:0.999,J2s:0.921,ATo:0.003,KTo:0.999,QTo:0.999,JTo,T9s,T8s,T7s,T6s,T5s,T4s,T3s,T2s:0.999,A9o:0.734,K9o:0.999,Q9o:0.999,J9o,T9o,98s,97s,96s,95s,94s,93s,92s,A8o:0.475,K8o:0.996,Q8o:0.998,J8o,T8o,98o,87s,86s,85s,84s,83s,82s:0.999,A7o:0.002,K7o:0.46,Q7o:0.048,J7o:0.874,T7o,97o,87o,76s,75s,74s,73s,72s:0.989,A6o:0.001,K6o:0.38,Q6o:0.019,J6o:0.001,T6o:0.008,96o:0.933,86o:0.999,76o,66:0.015,65s,64s,63s,62s,A5o:0.001,K5o:0.217,Q5o:0.002,75o:0.303,65o:0.999,55:0.999,54s,53s,52s,K4o:0.002,54o:0.866,44,43s,42s,33,32s,22"
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s:0.999,K2s:0.983,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s:0.999,Q3s:0.996,Q2s:0.017,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s,J5s,J4s:0.998,J3s:0.535,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s,T5s,T4s:0.999,T3s:0.002,A9o,K9o,Q9o,J9o,T9o,99,98s,97s,96s,95s,94s:0.008,A8o,K8o:0.999,Q8o:0.999,J8o:0.998,T8o:0.999,98o,88,87s,86s,85s,84s:0.996,A7o,K7o:0.99,T7o:0.001,97o:0.001,87o:0.009,77,76s,75s,74s,73s:0.001,A6o:0.999,66,65s,64s,63s:0.014,A5o:0.998,55,54s,53s,A4o:0.001,44,43s:0.703,33,22",
+    "ip": "A9s,A8s,A7s,A6s,A5s,A4s:0.998,A3s:0.991,A2s:0.307,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s:0.999,K2s:0.996,KQo:0.984,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.999,Q2s:0.965,KJo:0.999,QJo,JTs,J9s,J8s,J7s,J6s,J5s,J4s,J3s,J2s:0.989,ATo:0.034,KTo,QTo,JTo,T9s,T8s,T7s,T6s,T5s,T4s,T3s,T2s,A9o:0.979,K9o,Q9o,J9o,T9o,98s,97s,96s,95s,94s,93s,92s,A8o:0.92,K8o:0.999,Q8o,J8o,T8o,98o,87s,86s,85s,84s,83s,82s,A7o:0.002,K7o:0.872,Q7o:0.395,J7o:0.794,T7o,97o,87o,76s,75s,74s,73s,72s:0.998,A6o:0.001,K6o:0.796,Q6o:0.23,J6o:0.001,T6o:0.022,96o:0.977,86o,76o,66:0.616,65s,64s,63s,62s,A5o:0.001,K5o:0.539,Q5o:0.003,75o:0.819,65o:0.999,55,54s,53s,52s,K4o:0.014,54o:0.951,44,43s,42s,33,32s,22"
   },
   "bets": {
     "flop": {
@@ -40,5 +40,5 @@
     "rate": 0.0,
     "cap_bb": 0.0
   },
-  "chart_hash": "7f0797a29a45"
+  "chart_hash": "d5d65e2d9eb6"
 }

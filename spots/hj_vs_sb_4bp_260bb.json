@@ -12,12 +12,12 @@
   "bet_band": "medium",
   "line": "HJ raises to 2.5bb, SB 3-bets to 10bb, HJ 4-bets to 22bb, SB calls",
   "chart": "260bb, no rake",
-  "share": 0.00061,
+  "share": 0.0006,
   "pot_bb": 45.0,
   "stack_bb": 238.0,
   "ranges": {
-    "oop": "AKs:0.116,KK:0.227,QQ,JJ:0.435,TT:0.998,99:0.02",
-    "ip": "AA,AKs:0.953,ATs:0.001,A9s:0.002,A8s:0.008,A7s:0.31,A6s:0.014,A5s:0.997,A4s:0.985,A3s:0.815,A2s:0.107,AKo:0.506,KK,KJs:0.003,KTs:0.307,AQo:0.009,QQ:0.269"
+    "oop": "AKs:0.105,KK:0.211,QQ:0.93,JJ:0.76,TT:0.995,99:0.092",
+    "ip": "AA,AKs:0.989,AJs:0.001,ATs:0.002,A9s:0.004,A8s:0.009,A7s:0.237,A6s:0.01,A5s:0.994,A4s:0.962,A3s:0.632,A2s:0.126,AKo:0.122,KK,KJs:0.03,KTs:0.397,AQo:0.257,QQ:0.058"
   },
   "bets": {
     "flop": {
@@ -40,5 +40,5 @@
     "rate": 0.0,
     "cap_bb": 0.0
   },
-  "chart_hash": "1258ac64760e"
+  "chart_hash": "30c8d4265cc9"
 }

@@ -38,6 +38,7 @@ import glob
 import itertools
 import json
 import os
+import re
 
 import numpy as np
 
@@ -215,6 +216,15 @@ def extract(calib_dir):
     return data
 
 
+def register_rounds(data):
+    """Earlier calibration rounds kept as <spot>_round<n> (the solves of a chart before a refit
+    changed it) count for their spot's pot type and depth too, so a fit pools every round."""
+    for s in data:
+        base = re.sub(r"_round\d+$", "", s)
+        if s not in SPOTS and base in SPOTS:
+            SPOTS[s] = SPOTS[base]
+
+
 def load_equity():
     """Heads-up equity between classes, from the preflop solver's cache."""
     if not os.path.exists(EQUITY):
@@ -301,7 +311,7 @@ def check(data, anchors, equity, avail, spots=None, tolerance=0.02):
     x = equity - 0.5
     rows = []
     # By default the chart spots: where a chart's own ranges meet, which is what the gate is about.
-    for s in spots or [s for s in data if s in SPOTS and "_chart" in s]:
+    for s in spots or [s for s in data if s in SPOTS and "_chart" in s and "_round" not in s]:
         d = data[s]
         spr = d["stack_bb"] / d["pot_bb"]
         p = model_params(anchors, spr)
@@ -335,6 +345,7 @@ def main():
     ap.add_argument("--tolerance", type=float, default=0.02, help="--check: largest gap allowed, as a share of the pot")
     args = ap.parse_args()
     data = extract(args.extract) if args.extract else json.load(open(DATA))
+    register_rounds(data)
     equity, avail = load_equity(), removal()
     if args.check:
         anchors = json.load(open(args.check))["anchors"]
