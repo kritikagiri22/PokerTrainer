@@ -29,6 +29,18 @@
 //!
 //! Three-way pots use three-way all-in equity, plus two thirds of the heads-up position edge
 //! (from the first player to act to the last) and of the playability difference.
+//!
+//! Raked games get a correction on top, fit to published raked charts rather than to postflop
+//! solves. With the rake charged in full (the expected rake: the rate times the pot the flop
+//! pot is expected to grow to, capped) and the fit above, the raked 100bb chart plays much
+//! tighter than published raked charts in the blind and button spots: the BB defends 42% against
+//! a BTN open where they give 52% to 58%, though the raked postflop solves the model can be
+//! checked against do take about that much rake. So at 5% rake the model charges half the
+//! expected rake ([`RAKE_IMPACT`]), puts the position edge at 0.030 of the pot in single-raised
+//! pots (fit: 0.052) and 0.075 in 3-bet pots (0.058), and drops the 3-bet pot's initiative term
+//! (0.041). Those four numbers are the best fit to the published bands in
+//! `web/data/preflop/reference.json` over a grid of solves. Below 5% the correction is scaled
+//! down in proportion to the rate ([`rake_weight`]), and without rake there is none.
 
 use super::cards::{classes, Shape, NUM_CLASSES};
 
@@ -59,6 +71,27 @@ const SINGLE_RAISED: (f64, Params) = (
     Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] },
 );
 
+/// The rake rate the raked-game correction is fit at, and from which it applies in full.
+pub const RAKE_REFERENCE_RATE: f64 = 0.05;
+
+/// The share of the expected rake the model charges at the reference rate.
+pub const RAKE_IMPACT: f64 = 0.5;
+
+/// Position and initiative in raked games at the reference rate: (3-bet pots, single-raised pots).
+const RAKED_POSITION: (f64, f64) = (0.075, 0.030);
+const RAKED_INITIATIVE: (f64, f64) = (0.0, 0.0063);
+
+/// How much of the raked-game correction applies at a rake rate: none without rake, all of it
+/// from [`RAKE_REFERENCE_RATE`] up, in proportion in between.
+pub fn rake_weight(rate: f64) -> f64 {
+    (rate / RAKE_REFERENCE_RATE).clamp(0.0, 1.0)
+}
+
+/// The share of the expected rake the model charges with the correction at `weight`.
+pub fn rake_impact(weight: f64) -> f64 {
+    1.0 - (1.0 - RAKE_IMPACT) * weight
+}
+
 fn lerp(a: &Params, b: &Params, t: f64) -> Params {
     let m = |x: f64, y: f64| x + (y - x) * t;
     let mut play = [0.0; 4];
@@ -71,8 +104,18 @@ fn lerp(a: &Params, b: &Params, t: f64) -> Params {
 /// The calibrated parameters at a stack-to-pot ratio: linear from all-in to the 3-bet pot fit,
 /// then linear in log(SPR) up to the single-raised pot fit, and constant beyond it.
 pub fn params(spr: f64) -> Params {
-    let (s3, p3) = THREE_BET;
-    let (s1, p1) = SINGLE_RAISED;
+    params_raked(spr, 0.0)
+}
+
+/// [`params`] with the raked-game correction at `weight` (from [`rake_weight`]).
+pub fn params_raked(spr: f64, weight: f64) -> Params {
+    let (s3, mut p3) = THREE_BET;
+    let (s1, mut p1) = SINGLE_RAISED;
+    let m = |x: f64, y: f64| x + (y - x) * weight;
+    p3.position = m(p3.position, RAKED_POSITION.0);
+    p1.position = m(p1.position, RAKED_POSITION.1);
+    p3.initiative = m(p3.initiative, RAKED_INITIATIVE.0);
+    p1.initiative = m(p1.initiative, RAKED_INITIATIVE.1);
     if spr <= 0.0 {
         ALL_IN
     } else if spr < s3 {
@@ -133,6 +176,28 @@ mod tests {
         // Halfway between the two fits in log(SPR).
         let geo = params((s1 * s3).sqrt());
         assert!((geo.position - (p1.position + p3.position) / 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn raked_correction() {
+        assert_eq!(rake_weight(0.0), 0.0);
+        assert_eq!(rake_weight(0.025), 0.5);
+        assert_eq!(rake_weight(0.1), 1.0);
+        assert_eq!(rake_impact(0.0), 1.0);
+        assert_eq!(rake_impact(1.0), RAKE_IMPACT);
+        for spr in [0.0, 2.0, 4.66, 9.0, 16.75, 30.0] {
+            assert_eq!(params_raked(spr, 0.0), params(spr));
+        }
+        let (s3, p3) = THREE_BET;
+        let (s1, p1) = SINGLE_RAISED;
+        assert!((params_raked(s1, 1.0).position - RAKED_POSITION.1).abs() < 1e-12);
+        assert!((params_raked(s3, 1.0).initiative - RAKED_INITIATIVE.0).abs() < 1e-12);
+        let half = params_raked(s1, 0.5);
+        assert!((half.position - (p1.position + RAKED_POSITION.1) / 2.0).abs() < 1e-12);
+        // Only position and initiative change.
+        assert_eq!(params_raked(s3, 1.0).alpha, p3.alpha);
+        assert_eq!(params_raked(s1, 1.0).play, p1.play);
+        assert_eq!(params_raked(0.0, 1.0), ALL_IN);
     }
 
     #[test]

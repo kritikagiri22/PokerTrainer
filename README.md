@@ -712,14 +712,29 @@ representative per texture.
   a fit to postflop solves instead of playing the flop out, so expect them to differ from
   full-game solvers by a few percent of hands at the edges of ranges. At 100bb without rake
   it opens 16% of hands UTG, 20% HJ, 26% CO, 40% BTN and 42% SB, and the BB defends 55%
-  against a BTN open (40% calls, 15% 3-bets), both within published ranges. With rake it plays
-  tighter than published raked charts in a few blind and button spots: the BB defends 42%
-  against a BTN open (published: 52% to 58%), the BTN continues 35% of the time against an SB
-  3-bet (45% to 50%), and the BTN opens 39% (40% to 50%). One likely reason is that the
-  postflop solves the model is fit to have no turn or river raises, which understates what the
-  player defending can win; the Preflop solver tab shows the comparison for every chart. The
-  tree also leaves out some lines: one raise size per level, limps only from the SB, and at
-  most three players see a flop.
+  against a BTN open (40% calls, 15% 3-bets), both within published ranges.
+- With rake the model carries a correction fit to published raked charts, not to postflop
+  solves. Charged the full expected rake (the rate times the pot the flop pot is expected to
+  grow to, capped), the model played much tighter than published raked 100bb charts in the
+  blind and button spots: the BB defended 42% against a BTN open (published: 52% to 58%), the
+  BTN continued 35% against an SB 3-bet (45% to 50%) and opened 39% (40% to 50%), even though
+  raked postflop solves of those pots take about the rake the model charges. So at 5% rake it
+  charges half the expected rake, values position at 0.030 of the pot in single-raised pots
+  (0.052 without rake) and 0.075 in 3-bet pots (0.058), and gives the 3-bet pot's raiser no
+  initiative edge (0.041 without rake); below 5% the correction shrinks in proportion to the
+  rate, and without rake there is none. Those numbers are the best fit to the bands in
+  `web/data/preflop/reference.json` over a grid of solves, so the raked charts agreeing with
+  them is by design: at 100bb the BTN opens 40%, the BB defends 58% against a BTN open and 62%
+  against an SB open, the SB plays 20% against a BTN open, and the BTN continues 43% against a
+  BB 3-bet, all within the bands; the BTN still continues only 44% against an SB 3-bet (45% to
+  50%). The splits inside those totals were not part of the fit and are rougher: the SB flats
+  9% of hands against a BTN open where published charts 3-bet or fold, and the BB 3-bets 22%
+  against an SB open (published: 13% to 16%). The 50bb and 200bb raked charts use the same
+  correction; the bands are for 100bb, so they are only a rough check there. The correction
+  is `RAKE_IMPACT`, `RAKED_POSITION` and `RAKED_INITIATIVE` in `solver/src/preflop/model.rs`,
+  and the Preflop solver tab shows the comparison for every chart.
+- The preflop tree leaves out some lines: one raise size per level, limps only from the SB,
+  and at most three players see a flop.
 
 ## Solver API
 
@@ -768,8 +783,8 @@ the extra bets and raises come from the weakest hands. Situations without a rule
 ## Roadmap
 
 - Rebuild the library's spots from the preflop solver's ranges.
-- Calibrate the preflop solver's postflop model on postflop trees with turn and river raises,
-  to close the gap to published raked charts in blind against button spots.
+- Replace the raked-game correction in the preflop solver's postflop model (fit to published
+  charts) with one fit to raked postflop solves, once those explain the gap.
 - Aggregated turn and river reports across many flops.
 - Multiway: node locking and drills on three-way solves, and suit isomorphism to make
   two-tone and monotone flops faster.

@@ -9,7 +9,7 @@
 use super::cards::{classes, combo_counts, Shape, NUM_CLASSES};
 use super::equity::{idx2, EquityTables};
 use super::model;
-use super::tree::{ActKind, Kind, Node, Tree};
+use super::tree::{expected_rake, ActKind, Kind, Node, Tree};
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -193,12 +193,15 @@ impl Solver {
         let ne2: Vec<f32> = tables.n2.iter().zip(&tables.eq2).map(|(n, e)| n * e).collect();
         let nx3: Vec<f32> = tables.n2.iter().zip(&tables.eq2).map(|(n, e)| n * (e - 0.5).powi(3)).collect();
         let calibrated = tree.config.postflop == "calibrated";
+        // The raked-game correction belongs to the calibrated model (see model.rs).
+        let raked = if calibrated { model::rake_weight(tree.config.rake.rate) } else { 0.0 };
+        let impact = model::rake_impact(raked);
         let pots = tree
             .showdowns
             .iter()
             .map(|sd| {
                 let node = &tree.nodes[sd.node as usize];
-                let p = model::params(if calibrated { sd.spr } else { 0.0 });
+                let p = model::params_raked(if calibrated { sd.spr } else { 0.0 }, raked);
                 let n = sd.players.len();
                 let mut edge = [0.0f64; 6];
                 // Position: the last to act gains what the first loses (in a three-way pot the
@@ -213,7 +216,7 @@ impl Solver {
                 }
                 Pot {
                     players: sd.players.clone(),
-                    pot_net: (sd.pot - sd.rake) as f32,
+                    pot_net: (sd.pot - if raked > 0.0 { expected_rake(&tree.config.rake, sd.pot, sd.spr, impact) } else { sd.rake }) as f32,
                     invested: node.invested.map(|x| x as f32),
                     alpha: if n == 2 { p.alpha as f32 } else { 1.0 },
                     cubic: if n == 2 { p.cubic as f32 } else { 0.0 },
