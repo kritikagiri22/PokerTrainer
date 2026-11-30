@@ -803,6 +803,15 @@ sharing the machines by how often they're played (`depth_mix`; set it from the H
 again, and then spends what's left where it's worth the most. Turn it off by deleting the
 `schedule` lines in `library.yml`, or in the repository's Actions settings.
 
+Google Cloud can add machines: `.github/workflows/gcloud-library.yml` does the same on spot VMs
+when `.github/gcloud-run.json` changes (the same fields, plus `machine_type` and `zone`; `jobs` is
+the number of VMs). Each VM solves its spots (`scripts/gcloud/solve_vm.sh`), copies the files to
+Cloud Storage every five minutes, so a VM Google takes back loses at most a few solves, and
+deletes itself; a last job copies the files into `library-data` and rewrites the index. It needs
+the repository secrets `GCP_SA_KEY` (a JSON key of a service account with the roles Compute
+Instance Admin, Storage Admin and Service Account User) and `GCP_PROJECT`. Give Google Cloud and
+GitHub different spots, since a spot is only ever solved by one machine at a time.
+
 ### Add your own spot
 
 `python3 scripts/make_spots.py` writes the spots from a chart: `--chart` picks another one

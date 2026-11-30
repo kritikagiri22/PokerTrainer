@@ -34,6 +34,8 @@ import build_library as bl  # noqa: E402
 
 def plan(run, order):
     ids = None if run.get("spots", "all") == "all" else run["spots"]
+    if ids is not None and not ids:
+        return []  # an empty list means nothing to do, not every spot
     spots = bl.load_spots(ids)
     cap = run.get("max_flops")
     work = []

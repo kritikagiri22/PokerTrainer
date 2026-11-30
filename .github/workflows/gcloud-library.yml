@@ -1,0 +1,131 @@
+# Grows the solution library on Google Cloud spot VMs, for when GitHub's runners aren't enough.
+# Edit .github/gcloud-run.json and push it to library-build (or run this workflow by hand) to start
+# a run. One job builds pt-solver, splits the spots across VMs (scripts/plan_shards.py) and starts
+# the VMs; each VM solves its spots (scripts/gcloud/solve_vm.sh), copies the packed files to Cloud
+# Storage as it goes and deletes itself; a last job waits for the VMs, copies their files into the
+# library-data branch and rewrites the index, the same as .github/workflows/library.yml.
+#
+# Needs two repository secrets: GCP_SA_KEY, a JSON key of a service account with the roles Compute
+# Instance Admin, Storage Admin and Service Account User, and GCP_PROJECT, the project id. The VMs
+# run as that service account. Files go to the bucket gs://<project>-pokertrainer-library, which the
+# first run makes.
+name: Library on Google Cloud
+
+on:
+  push:
+    branches: [library-build]
+    paths: [".github/gcloud-run.json"]
+  workflow_dispatch:
+    inputs:
+      collect:
+        description: "Only collect the files of an earlier run (its id) into library-data"
+        required: false
+
+env:
+  RUN_FILE: .github/gcloud-run.json
+  PROJECT: ${{ secrets.GCP_PROJECT }}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gcloud-library
+  cancel-in-progress: false
+
+jobs:
+  start:
+    if: github.event.inputs.collect == ''
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.start.outputs.run }}
+      zone: ${{ steps.start.outputs.zone }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - name: Check the secrets
+        run: |
+          if [ -z "$PROJECT" ]; then
+            echo "::error::Add the GCP_SA_KEY and GCP_PROJECT repository secrets first (see the top of this file)"
+            exit 1
+          fi
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            solver/target
+          key: solver-${{ runner.os }}-${{ hashFiles('solver/Cargo.lock', 'solver/src/**') }}
+          restore-keys: solver-${{ runner.os }}-
+      - name: Build pt-solver
+        working-directory: solver
+        run: cargo build --release --bin pt-solver
+      - name: Start the VMs
+        id: start
+        run: |
+          set -eu
+          RUN="r${{ github.run_id }}"
+          BUCKET="$PROJECT-pokertrainer-library"
+          cfg() { python3 -c "import json; print(json.load(open('$RUN_FILE')).get('$1', '$2'))"; }
+          ZONE=$(cfg zone us-central1-a); TYPE=$(cfg machine_type n2d-standard-8)
+          MAX=$(cfg max_flops ''); HOURS=$(cfg hours 5)
+          gcloud storage buckets describe "gs://$BUCKET" > /dev/null 2>&1 \
+            || gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location "${ZONE%-*}" --uniform-bucket-level-access
+          gcloud storage cp -q solver/target/release/pt-solver "gs://$BUCKET/runs/$RUN/pt-solver"
+          SA=$(gcloud config get-value account)
+          python3 scripts/plan_shards.py --run "$RUN_FILE" --library data > shards.json
+          python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
+          while read -r SHARD SPOTS; do
+            # A spot VM, deleted rather than stopped when Google needs it back, and at most half an
+            # hour past its budget whatever happens.
+            gcloud compute instances create "library-$RUN-$SHARD" --project "$PROJECT" --zone "$ZONE" \
+              --machine-type "$TYPE" --provisioning-model SPOT --instance-termination-action DELETE \
+              --max-run-duration "$(python3 -c "print(int(($HOURS + 0.5) * 3600))")s" \
+              --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 30GB \
+              --service-account "$SA" --scopes cloud-platform --labels "library-run=$RUN" \
+              --metadata-from-file startup-script=scripts/gcloud/solve_vm.sh \
+              --metadata "^|^run=$RUN|bucket=$BUCKET|spots=$SPOTS|hours=$HOURS|max_flops=$MAX|repo=${{ github.repository }}|ref=${{ github.ref_name }}"
+          done
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+
+  collect:
+    needs: start
+    if: always() && (needs.start.result == 'success' || github.event.inputs.collect != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: library-data
+          path: data
+          fetch-depth: 1
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Wait for the VMs
+        run: |
+          RUN="${{ github.event.inputs.collect || needs.start.outputs.run }}"
+          echo "RUN=$RUN" >> "$GITHUB_ENV"
+          while [ -n "$(gcloud compute instances list --project "$PROJECT" --filter "labels.library-run=$RUN" --format 'value(name)')" ]; do
+            sleep 120
+          done
+      - name: Copy the solves into the library
+        run: |
+          OUT="gs://$PROJECT-pokertrainer-library/runs/$RUN"
+          gcloud storage cp -q -r "$OUT/logs" . 2>/dev/null && tail -n 3 logs/*.log || true
+          if gcloud storage ls "$OUT/data/" > /dev/null 2>&1; then
+            gcloud storage rsync -q -r "$OUT/data" data
+          fi
+          python3 scripts/build_library.py --index-only --library data
+          scripts/push_library.sh data "Solve on Google Cloud ($RUN)" .
+          gcloud storage rm -q -r "$OUT"

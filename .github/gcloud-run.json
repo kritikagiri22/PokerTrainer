@@ -1,0 +1,10 @@
+{
+  "about": "What .github/workflows/gcloud-library.yml solves on Google Cloud when this file changes. Same fields as library-run.json (scripts/plan_shards.py), plus where and on what. jobs is the number of VMs: keep jobs x the machine's CPUs inside the project's CPU quota for the region. Don't give a spot to Google Cloud and GitHub at the same time. Keep hours at 5 or less: the job that collects the files waits at most 6 hours.",
+  "run": "Not started yet",
+  "spots": [],
+  "max_flops": 100,
+  "jobs": 3,
+  "hours": 5,
+  "machine_type": "n2d-standard-8",
+  "zone": "us-central1-a"
+}
