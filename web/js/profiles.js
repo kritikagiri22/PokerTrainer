@@ -74,7 +74,33 @@ export const PROFILES = [
   },
 ];
 
-export const profileById = (id) => PROFILES.find((p) => p.id === id) || null;
+/** Where a player type of your own is kept: the one the Exploits tab builds from your hands. */
+export const CUSTOM_STORE = "pokertrainer.customtype.v1";
+
+/** Player types of your own (the Exploits tab's "You"), saved in this browser. */
+export function customProfiles(storage = globalThis.localStorage) {
+  try {
+    const p = JSON.parse(storage?.getItem(CUSTOM_STORE) || "null");
+    if (p && typeof p.id === "string" && p.rules && typeof p.rules === "object") {
+      return [{ id: p.id, name: String(p.name || "Custom"), blurb: String(p.blurb || ""), rules: p.rules, custom: true }];
+    }
+  } catch {}
+  return [];
+}
+
+export function saveCustomProfile(profile, storage = globalThis.localStorage) {
+  try {
+    storage?.setItem(CUSTOM_STORE, JSON.stringify(profile));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The common types and your own. */
+export const allProfiles = () => [...PROFILES, ...customProfiles()];
+
+export const profileById = (id) => PROFILES.find((p) => p.id === id) || customProfiles().find((p) => p.id === id) || null;
 
 /** The weights of one situation, with 1 for anything left out. */
 export function cellOf(profile, street, facing) {

@@ -16,6 +16,7 @@ import { initPlan, refreshPlan } from "./planview.js";
 import { initSheets } from "./cheatsheetview.js";
 import { initRangeBuilder } from "./rangebuilderview.js";
 import { initDepths } from "./depthview.js";
+import { initExploits, refreshExploits } from "./exploitview.js";
 import { initLive, refreshLive } from "./liveview.js";
 
 const views = {
@@ -28,6 +29,7 @@ const views = {
   bankroll: document.getElementById("view-bankroll"),
   variance: document.getElementById("view-variance"),
   opponents: document.getElementById("view-opponents"),
+  exploits: document.getElementById("view-exploits"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
   depths: document.getElementById("view-depths"),
@@ -63,6 +65,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
   if (refresh && name === "live") return started[name].then(() => refreshLive());
   if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
+  if (refresh && name === "exploits") return started[name].then(() => refreshExploits());
   if (refresh && name === "variance") return started[name].then(() => refreshVariance());
   if (refresh && name === "opponents") return started[name].then(() => refreshOpponents());
   return started[name];
@@ -139,6 +142,7 @@ function start(name) {
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
   if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand, onOpenVariance: () => show("variance") });
   if (name === "variance") return initVariance(views.variance, { onOpenBankroll: () => show("bankroll") });
+  if (name === "exploits") return initExploits(views.exploits, { onDrill: drill, onOpenHand: showHand, onSolve: solveInSolver });
   if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
   if (name === "live") return initLive(views.live, { onOpenHand: showHand });
   if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });

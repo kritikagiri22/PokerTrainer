@@ -1063,6 +1063,33 @@ table.dg-table tr.dg-total th, table.dg-table tr.dg-total td { font-weight: 700;
 .dg-flop select { display: inline-block; width: auto; margin-left: 6px; }
 @media (max-width: 900px) { .dg-grid { grid-template-columns: minmax(0, 1fr); } }
 
+/* Exploits: how a strong player would attack you */
+.xp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; max-width: 1200px; }
+.xp-main, .xp-side { display: grid; gap: 12px; min-width: 0; }
+.xp-main .panel, .xp-side .panel { margin: 0; }
+.xp-window { display: inline-block; margin: 0 0 8px; }
+.xp-window select { display: inline-block; width: auto; margin-left: 6px; }
+.xp-sum { font-size: 15px; margin: 4px 0 8px; }
+.xp-msg { margin: 0; background: var(--lock-bg); }
+.xp-leak h3 { line-height: 1.45; }
+.xp-leak h3 .hd-chip { float: right; margin: 2px 0 0 8px; }
+.xp-rank { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; margin-right: 6px; vertical-align: 1px; }
+.xp-bars { display: grid; grid-template-columns: 34px minmax(80px, 220px) minmax(0, 1fr); gap: 4px 8px; align-items: center; font-size: 12px; margin: 4px 0 8px; }
+.xp-bars > span:not(.freqbar) { color: var(--muted); font-weight: 600; }
+.xp-bars .freqbar { margin: 0; height: 9px; }
+.xp-bars small { color: var(--muted); }
+.xp-leak p { margin: 6px 0; font-size: 13px; line-height: 1.45; }
+.xp-btns { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+.xp-hands { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }
+.xp-hands li { padding: 3px 0; border-top: 1px solid var(--line); }
+.xp-more summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.xp-more[open] summary { margin-bottom: 8px; }
+.xp-more .xp-leak { border: 0; padding: 8px 0; border-top: 1px solid var(--line); border-radius: 0; }
+.xp-method p { font-size: 13px; line-height: 1.45; }
+.xp-off { color: var(--more); font-weight: 600; }
+@media (max-width: 1000px) { .xp-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .xp-bars { grid-template-columns: 34px minmax(0, 1fr); } .xp-bars small { grid-column: 2; margin-top: -3px; } }
+
 /* Live: the phone screen for the table */
 .liveview { max-width: 640px; margin: 0 auto; display: grid; gap: 10px; }
 .liveview .panel { margin: 0; }
