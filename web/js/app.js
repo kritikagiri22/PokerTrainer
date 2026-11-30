@@ -18,58 +18,135 @@ import { initRangeBuilder } from "./rangebuilderview.js";
 import { initDepths } from "./depthview.js";
 import { initExploits, refreshExploits } from "./exploitview.js";
 import { initLive, refreshLive } from "./liveview.js";
+import { initHome, refreshHome } from "./homeview.js";
+import { GROUPS, VIEWS, HOME, groupOf, groupTarget, startView, titleOf, viewFromHash } from "./nav.js";
 
-const views = {
-  drill: document.getElementById("view-drill"),
-  play: document.getElementById("view-play"),
-  progress: document.getElementById("view-progress"),
-  plan: document.getElementById("view-plan"),
-  live: document.getElementById("view-live"),
-  hands: document.getElementById("view-hands"),
-  bankroll: document.getElementById("view-bankroll"),
-  variance: document.getElementById("view-variance"),
-  opponents: document.getElementById("view-opponents"),
-  exploits: document.getElementById("view-exploits"),
-  study: document.getElementById("view-study"),
-  reports: document.getElementById("view-reports"),
-  depths: document.getElementById("view-depths"),
-  simplify: document.getElementById("view-simplify"),
-  sheets: document.getElementById("view-sheets"),
-  pfsolver: document.getElementById("view-pfsolver"),
-  builder: document.getElementById("view-builder"),
-  solver: document.getElementById("view-solver"),
-  multiway: document.getElementById("view-multiway"),
-  ranges: document.getElementById("view-ranges"),
-};
+// ---- The header and the views, from nav.js -------------------------------------------------------
+
+const groupNav = document.getElementById("groups");
+const tabNav = document.getElementById("tabs");
+const main = document.querySelector("main");
+
+const views = {};
+for (const id of Object.keys(VIEWS)) {
+  const el = document.createElement("div");
+  el.id = `view-${id}`;
+  el.hidden = true;
+  main.append(el);
+  views[id] = el;
+}
+groupNav.innerHTML = GROUPS.map((g) => `<button data-group="${g.id}">${g.label}</button>`).join("");
+
+const NAV_STORE = "pokertrainer.nav.v1";
+let lastByGroup = {};
+try {
+  lastByGroup = JSON.parse(localStorage.getItem(NAV_STORE) || "{}").last || {};
+} catch {}
+
+let current = null;
+
+/** Draws the header for the open tab: its group lit up along the top, the group's tabs under it. */
+function drawNav(name) {
+  const group = groupOf(name);
+  groupNav.querySelectorAll("button").forEach((b) => {
+    const on = b.dataset.group === group.id;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  });
+  tabNav.hidden = group.views.length < 2;
+  if (tabNav.dataset.group !== group.id) {
+    tabNav.dataset.group = group.id;
+    tabNav.innerHTML = group.views.map((v) => `<button data-view="${v}" title="${VIEWS[v].desc}">${VIEWS[v].label}</button>`).join("");
+  }
+  tabNav.querySelectorAll("button").forEach((b) => {
+    const on = b.dataset.view === name;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  // On a phone the rows scroll sideways: keep the open group and tab in sight.
+  groupNav.querySelector("button.active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  tabNav.querySelector("button.active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
+// ---- Showing a tab ---------------------------------------------------------------------------------
+
 const started = {};
 
-function show(name, { refresh = true } = {}) {
+// Tabs that read what other tabs change (your log, your hands, the solve on pt-server) catch up
+// each time they're opened again.
+const refreshers = {
+  // The Solver and the Drill share the solve on pt-server.
+  solver: () => refreshSolver(views.solver),
+  drill: () => refreshDrill(),
+  home: () => refreshHome(),
+  progress: () => refreshProgress(),
+  plan: () => refreshPlan(),
+  hands: () => refreshHands(),
+  live: () => refreshLive(),
+  bankroll: () => refreshBankroll(),
+  exploits: () => refreshExploits(),
+  variance: () => refreshVariance(),
+  opponents: () => refreshOpponents(),
+};
+
+/**
+ * Opens a tab. `push` adds it to the browser's history (so Back returns to the tab before),
+ * `refresh` lets an open tab catch up with what changed elsewhere.
+ */
+function show(name, { refresh = true, push = true } = {}) {
+  if (!views[name]) name = HOME;
+  const changed = name !== current;
+  current = name;
   for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
-  document.querySelectorAll("header nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
-  // On a phone the tabs are one scrolling row: keep the open one in sight.
-  document.querySelector("header nav button.active")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  try {
-    localStorage.setItem("pokertrainer.view", name);
-  } catch {}
+  drawNav(name);
+  document.title = titleOf(name);
+  if (`#${name}` !== location.hash) {
+    try {
+      if (push && changed) history.pushState(null, "", `#${name}`);
+      else history.replaceState(null, "", `#${name}`);
+    } catch {}
+  }
+  const group = groupOf(name).id;
+  if (lastByGroup[group] !== name) {
+    lastByGroup[group] = name;
+    try {
+      localStorage.setItem(NAV_STORE, JSON.stringify({ last: lastByGroup }));
+    } catch {}
+  }
+  if (changed) scrollTo({ top: 0 });
   if (!started[name]) {
     started[name] = start(name).catch((e) => {
       views[name].innerHTML = `<p class="panel error">${e.message}</p>`;
     });
     return started[name];
   }
-  // The Solver and the Drill share the solve on pt-server: catch up with what the other changed.
-  if (refresh && name === "solver") return started[name].then(() => refreshSolver(views.solver));
-  if (refresh && name === "drill") return started[name].then(() => refreshDrill());
-  if (refresh && name === "progress") return started[name].then(() => refreshProgress());
-  if (refresh && name === "plan") return started[name].then(() => refreshPlan());
-  if (refresh && name === "hands") return started[name].then(() => refreshHands());
-  if (refresh && name === "live") return started[name].then(() => refreshLive());
-  if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
-  if (refresh && name === "exploits") return started[name].then(() => refreshExploits());
-  if (refresh && name === "variance") return started[name].then(() => refreshVariance());
-  if (refresh && name === "opponents") return started[name].then(() => refreshOpponents());
+  if (refresh && refreshers[name]) return started[name].then(() => refreshers[name]());
   return started[name];
 }
+
+groupNav.onclick = (e) => {
+  const b = e.target.closest("button[data-group]");
+  if (b) show(groupTarget(b.dataset.group, lastByGroup));
+};
+tabNav.onclick = (e) => {
+  const b = e.target.closest("button[data-view]");
+  if (b) show(b.dataset.view);
+};
+document.querySelector("header h1 a")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  show(HOME);
+});
+// Back, forward and addresses typed in by hand.
+const follow = () => {
+  const name = viewFromHash(location.hash) || HOME;
+  if (name !== current) show(name, { push: false });
+};
+addEventListener("popstate", follow);
+addEventListener("hashchange", follow);
+
+// ---- Links between tabs ------------------------------------------------------------------------------
 
 async function openStudy(spot, flop, path, cls, mode) {
   await show("study");
@@ -82,7 +159,7 @@ async function openSolver(spot) {
   prefillSolver(views.solver, spot);
 }
 
-/** Solves a spot on a board in the postflop Solver, from the Study tab. */
+/** Solves a spot on a board in the postflop Solver, from the Library tab. */
 async function solveInSolver(spot, board) {
   await show("solver", { refresh: false });
   solveSpotAt(views.solver, spot, board);
@@ -127,6 +204,7 @@ async function drill(spec) {
 }
 
 function start(name) {
+  if (name === "home") return initHome(views.home, { onDrill: drill, onShow: (view) => show(view) });
   if (name === "builder") return initRangeBuilder(views.builder, { onOpenPreflop: openPreflop, onDrill: drill });
   if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
   if (name === "sheets") return initSheets(views.sheets);
@@ -152,7 +230,7 @@ function start(name) {
 // Your imported hands also show on the Progress tab.
 addProgressPanel(handsProgressPanel({ onOpen: () => show("hands"), refresh: refreshProgress }));
 
-document.querySelectorAll("header nav button").forEach((b) => (b.onclick = () => show(b.dataset.view)));
+// ---- Wide tables ----------------------------------------------------------------------------------------
 
 // Tables wider than their panel (on a phone, mostly) scroll sideways inside it instead of
 // pushing the page wider or being cut off.
@@ -171,13 +249,8 @@ const queueFit = () => {
   fitQueued = true;
   requestAnimationFrame(fitTables);
 };
-new MutationObserver(queueFit).observe(document.querySelector("main"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(queueFit).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 addEventListener("resize", queueFit);
 
-let initial = "drill";
-try {
-  initial = localStorage.getItem("pokertrainer.view") || initial;
-} catch {}
-// The Postflop trainer and Preflop drill tabs are now part of the Drill.
-if (initial === "trainer" || initial === "preflop") initial = "drill";
-show(views[initial] ? initial : "drill");
+// The tab in the address (#drill), else Home.
+show(startView({ hash: location.hash }), { push: false });

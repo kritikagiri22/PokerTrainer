@@ -53,7 +53,7 @@ export async function initReports(root, { onOpenStudy }) {
         <label data-for="texture spots">Group flops by <select id="rp-group">${AG.GROUPINGS.map((g) => `<option value="${g.id}">${g.name}</option>`).join("")}</select></label>
         <label data-for="spots">Show <select id="rp-cell"><option value="bets">How often they c-bet</option><option value="size">How big the c-bets are</option><option value="ev">The raiser's EV</option></select></label>
         <div id="rp-avg" data-for="flops"></div>
-        <p class="hint" data-for="flops">Click a column to sort, or a row to open that flop in Study.</p>
+        <p class="hint" data-for="flops">Click a column to sort, or a row to open that flop in the Library.</p>
         <p class="hint" data-for="texture">Every one of the 1,755 flops (all 22,100 up to suits) is played with the strategy of its closest solved flop and counts by how often it comes up.</p>
         <p class="hint" data-for="spots">The preflop raiser's first flop decision in every spot: after a check when they're in position. Every flop counts, played as its closest solved flop. Click a row to see that spot by texture.</p>
       </aside>

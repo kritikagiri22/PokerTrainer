@@ -5,6 +5,7 @@ import * as P from "./progress.js";
 import * as R from "./review.js";
 import * as H from "./hands.js";
 import { profileById } from "./profiles.js";
+import { VIEWS } from "./nav.js";
 
 const ui = { root: null, hooks: {}, store: null, drill: [], hands: [], reviews: { mistakes: [], learned: {} }, preview: null };
 
@@ -237,7 +238,6 @@ function startTask(plan, id, action) {
   return action;
 }
 
-const VIEW_NAME = { pfsolver: "Preflop solver", simplify: "Simplify", study: "Study", solver: "Postflop solver", reports: "Reports" };
 
 function taskHtml(plan, day, task, { today, past, dueNow }) {
   const p = PL.taskProgress(plan, day, task, ui.drill, typeName);
@@ -252,7 +252,7 @@ function taskHtml(plan, day, task, { today, past, dueNow }) {
     button = dueNow ? "Review" : "";
   } else if (task.kind === "study") {
     text = `Read up on <b>${label}</b>. ${esc(task.text)}`;
-    button = `Open ${VIEW_NAME[task.view] || task.view}`;
+    button = `Open ${VIEWS[task.view]?.name || task.view}`;
   } else {
     text = "Check your progress: has each situation got better this week?";
     button = "See the check";

@@ -183,7 +183,7 @@ export function prefillSolver(root, spot) {
 
 /**
  * Sets up a spot on a board and solves it: a flop the library hasn't solved yet, or a turn from
- * the Study tab, whose ranges are the ones its flop line leaves.
+ * the Library tab, whose ranges are the ones its flop line leaves.
  */
 export function solveSpotAt(root, spot, board) {
   const sel = root.querySelector("#sv-preset");
@@ -197,7 +197,7 @@ export function solveSpotAt(root, spot, board) {
       opt.value = "__study";
       sel.prepend(opt);
     }
-    opt.textContent = `Study: ${spot.oop} vs ${spot.ip} on ${board}`;
+    opt.textContent = `Library: ${spot.oop} vs ${spot.ip} on ${board}`;
     sel.value = "__study";
   }
   fillForm(root, spot, board);

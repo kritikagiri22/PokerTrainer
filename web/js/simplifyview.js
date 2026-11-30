@@ -478,11 +478,11 @@ function drawCard(g) {
     <details><summary>Each flop</summary>
       <table class="report flops">
         <thead><tr><th>Flop</th><th>Solver</th><th>Simple</th><th>EV lost</th></tr></thead>
-        <tbody>${level.flops.map((f) => `<tr data-flop="${f.flop}" title="Open in Study">
+        <tbody>${level.flops.map((f) => `<tr data-flop="${f.flop}" title="Open in the Library">
           <td>${cardsHtml(f.flop, "tiny")}</td><td>${freqBar(f.solverFreq, actions)}</td><td>${freqBar(f.freq, actions)}</td><td>${potPct(f.lossPct)}</td>
         </tr>`).join("")}</tbody>
       </table>
-      <p class="hint">Click a flop to open it in Study, on the Simple tab.</p>
+      <p class="hint">Click a flop to open it in the Library, on the Simple tab.</p>
     </details>`;
   el.querySelector(".levels").onclick = (e) => {
     const id = e.target.closest("button")?.dataset.level;

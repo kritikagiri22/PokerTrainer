@@ -136,7 +136,7 @@ export function studyOf(id) {
   }
   if (id.split("|")[3]) return { view: "solver", text: "Solve a spot against this player type in the Postflop solver and compare the exploit with GTO." };
   if (street === "flop") return { view: "simplify", text: "Read the simple rules for this decision in Simplify: what to bet, and on which textures." };
-  return { view: "study", text: "Open a spot in Study and step to the turn and river: look at which hands bet, call and fold." };
+  return { view: "study", text: "Open a spot in the Library and step to the turn and river: look at which hands bet, call and fold." };
 }
 
 /**

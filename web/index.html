@@ -8,52 +8,14 @@
 </head>
 <body>
   <header>
-    <h1>PokerTrainer</h1>
-    <nav>
-      <button data-view="drill">Drill</button>
-      <button data-view="play">Play</button>
-      <button data-view="progress">Progress</button>
-      <button data-view="plan">Plan</button>
-      <button data-view="live">Live</button>
-      <button data-view="hands">Hands</button>
-      <button data-view="bankroll">Bankroll</button>
-      <button data-view="variance">Variance</button>
-      <button data-view="opponents">Opponents</button>
-      <button data-view="exploits">Exploits</button>
-      <button data-view="study">Study</button>
-      <button data-view="reports">Reports</button>
-      <button data-view="depths">Stack depth</button>
-      <button data-view="simplify">Simplify</button>
-      <button data-view="sheets">Cheat sheets</button>
-      <button data-view="pfsolver">Preflop solver</button>
-      <button data-view="builder">Range builder</button>
-      <button data-view="solver">Postflop solver</button>
-      <button data-view="multiway">Multiway solver</button>
-      <button data-view="ranges">Ranges</button>
-    </nav>
+    <div class="bar">
+      <h1><a href="#home">PokerTrainer</a></h1>
+      <!-- Filled in from js/nav.js: the groups along the top, the open group's tabs under them. -->
+      <nav id="groups" class="groups" aria-label="Sections"></nav>
+    </div>
+    <nav id="tabs" class="tabs-row" aria-label="Tabs" hidden></nav>
   </header>
-  <main>
-    <div id="view-drill" hidden></div>
-    <div id="view-play" hidden></div>
-    <div id="view-progress" hidden></div>
-    <div id="view-plan" hidden></div>
-    <div id="view-live" hidden></div>
-    <div id="view-hands" hidden></div>
-    <div id="view-bankroll" hidden></div>
-    <div id="view-variance" hidden></div>
-    <div id="view-opponents" hidden></div>
-    <div id="view-exploits" hidden></div>
-    <div id="view-study" hidden></div>
-    <div id="view-reports" hidden></div>
-    <div id="view-depths" hidden></div>
-    <div id="view-simplify" hidden></div>
-    <div id="view-sheets" hidden></div>
-    <div id="view-pfsolver" hidden></div>
-    <div id="view-builder" hidden></div>
-    <div id="view-solver" hidden></div>
-    <div id="view-multiway" hidden></div>
-    <div id="view-ranges" hidden></div>
-  </main>
+  <main></main>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
