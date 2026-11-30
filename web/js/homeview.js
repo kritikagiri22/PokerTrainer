@@ -1,29 +1,24 @@
-// The Home tab: today's study from your plan, your costliest leak, mistakes due for review, your
-// week in the Drill, a live session if one's running, and every tab of the app by group.
+// The Home tab: today's study from your plan, your costliest leak, the Daily quiz, mistakes due
+// for review, your week in the Drill, a live session if one's running, and every tab by group.
+//
+// Home is the first screen, so it reads what it shows straight from storage (plan.js, review.js,
+// quizlog.js, home.js) rather than loading the other tabs' code.
 
 import * as H from "./home.js";
 import * as P from "./progress.js";
 import * as PL from "./plan.js";
 import * as R from "./review.js";
+import * as QL from "./quizlog.js";
 import { GROUPS, VIEWS } from "./nav.js";
 import { profileById } from "./profiles.js";
 
-const ui = { root: null, hooks: {}, hands: [], handCount: 0, handsLoaded: false, extra: [] };
+const ui = { root: null, hooks: {}, hands: [], handCount: 0, handsLoaded: false };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 const typeName = (id) => profileById(id)?.name || id;
 const timeText = (t) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const dayText = (t) => new Date(t).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-
-/**
- * Other tabs can add a card to Home: `render(root, hooks)` draws into the card's element each
- * time Home is drawn. Cards are kept in the order they're added.
- */
-export function addHomeCard(card) {
-  ui.extra.push(card);
-  if (ui.root) render();
-}
 
 export async function initHome(root, hooks = {}) {
   ui.root = root;
@@ -81,21 +76,13 @@ function render() {
         <section class="panel home-today">${todayHtml(m)}</section>
         <section class="panel home-leak">${leakHtml(m)}</section>
       </div>
+      <section class="panel home-quiz">${quizHtml()}</section>
       <div class="pg-kpis home-kpis">${kpisHtml(m)}</div>
-      ${ui.extra.map((_, i) => `<div class="home-extra" data-extra="${i}"></div>`).join("")}
       <section class="home-all">
         <h3>Everything in PokerTrainer</h3>
         <div class="home-groups">${GROUPS.filter((g) => g.id !== "home").map(groupHtml).join("")}</div>
       </section>
     </div>`;
-  ui.extra.forEach((card, i) => {
-    const el = ui.root.querySelector(`[data-extra="${i}"]`);
-    try {
-      card.render(el, ui.hooks);
-    } catch (e) {
-      el.innerHTML = `<p class="panel error">${esc(e.message)}</p>`;
-    }
-  });
   ui.root.querySelector(".home").onclick = (e) => {
     const b = e.target.closest("[data-go], [data-drill], [data-review], [data-task]");
     if (!b) return;
@@ -196,6 +183,21 @@ function leakHtml(m) {
       <button class="secondary" data-go="${esc(l.study.view)}">Read up in ${esc(VIEWS[l.study.view]?.name || l.study.view)}</button>
       <button class="link" data-go="exploits">All your leaks</button>
     </div>`;
+}
+
+function quizHtml() {
+  const st = QL.quizStatus(QL.loadQuiz());
+  const days = st.streak ? ` <span class="meta">· ${st.streak} day${st.streak === 1 ? "" : "s"} in a row${st.best > st.streak ? `, best ${st.best}` : ""}</span>` : "";
+  let text = "Five spots where the solver plays a hand unlike most hands like it. Can you find its play?";
+  let button = `<button class="primary" data-go="quiz">Start today's quiz</button>`;
+  if (st.done) {
+    text = `Done for today: <b>${st.right} of ${st.total - st.skipped}</b> right. New puzzles tomorrow.`;
+    button = `<button class="secondary" data-go="quiz">See today's puzzles</button>`;
+  } else if (st.started) {
+    text = `<b>${st.answered} of ${st.total}</b> answered, ${st.right} right so far.`;
+    button = `<button class="primary" data-go="quiz">Continue</button>`;
+  }
+  return `<div><h3>Daily quiz${days}</h3><p>${text}</p></div>${button}`;
 }
 
 function kpisHtml(m) {

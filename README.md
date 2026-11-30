@@ -13,18 +13,22 @@ It has three parts:
    a spread of flops that covers every texture, so any spot and any flop opens at once (see
    [The solution library](#the-solution-library)).
 3. **Web app** (`web/`): a static site with no build step. Its tabs are in five groups along
-   the top, **Play** (Drill, Play vs solver, Live), **Study** (Library, Reports, Stack depth,
+   the top, **Play** (Drill, Daily quiz, Play vs solver, Live), **Study** (Library, Reports, Stack depth,
    Simplify, Cheat sheets, Range builder), **Solve** (the preflop, postflop and multiway solvers
    and Range vs range), **Review** (Hands, Exploits, Opponents) and **Track** (Progress, Plan,
    Bankroll, Variance), with the open group's tabs in a row under them (see
    [Home and the tabs](#home-and-the-tabs)).
    - **Home** shows what to study today from your study plan, your costliest leak with a button
-     to drill it, the mistakes due for review, your week in the Drill, a live session if one is
-     running, and every tab of the app with a line on what it's for.
+     to drill it, today's Daily quiz, the mistakes due for review, your week in the Drill, a live
+     session if one is running, and every tab of the app with a line on what it's for.
    - **Drill** deals you spots from the solvers, preflop and postflop, and scores every
      decision by the EV it loses against the solution. It can play whole hands against your own
      solve, shows which situations cost you the most, and replays the hands you got wrong (see
      [Drill](#drill)).
+   - **Daily quiz** gives you five puzzles a day from the solution library: spots where the
+     solver plays a hand unlike most hands like it (a call where the rest of its hand type folds,
+     a check with a set where the other sets bet), with the coach's reasons after each answer.
+     The ones you miss come back in the Drill's reviews (see [Daily quiz](#daily-quiz)).
    - **Play** deals you whole 6-max hands against the solver, from the first preflop decision
      to the river, and grades every decision you make as you go. The other seats play a preflop
      chart, the flop is played from the solution library, and the turn and river are solved on
@@ -180,7 +184,7 @@ them:
 
 | Group | Tabs | For |
 | --- | --- | --- |
-| **Play** | Drill, Play vs solver, Live | making decisions and getting graded on them |
+| **Play** | Drill, Daily quiz, Play vs solver, Live | making decisions and getting graded on them |
 | **Study** | Library, Reports, Stack depth, Simplify, Cheat sheets, Range builder | learning how the solver plays |
 | **Solve** | Preflop, Postflop, Multiway, Range vs range | running the solvers on your own spots |
 | **Review** | Hands, Exploits, Opponents | the hands you played and the players you met |
@@ -197,6 +201,8 @@ screen). Opening the app without an address starts on **Home**:
 - **Your top leak**: the situation that costs you the most, from your imported hands (in full)
   and the Drill (at half weight), the same way the plan picks its situations, with buttons to
   drill it and to read up on it. With too little of your own play it suggests a core spot.
+- **Daily quiz**: how today's five puzzles are going, with a button to start or go on, and your
+  streak of days with the quiz done.
 - The mistakes due for review, your last 7 days in the Drill against the 7 before, how many
   hands you've imported, a live session if one is running, and how many days in a row you've
   drilled.
@@ -271,6 +277,47 @@ your decisions, street by street. Keys 1 to 9 pick an action and Space goes on.
 If you take an action the solver never takes with your hand, it has no strategy for your hand
 after it, so a whole hand goes on as if you'd made the solver's play (the hand log shows
 both). A fold always ends the hand. Stats and saved mistakes are kept in your browser.
+
+## Daily quiz
+
+The **Daily quiz** tab gives you five puzzles a day from the solution library: decisions where
+the solver plays a hand unlike most hands like it. A call where the rest of its hand type folds,
+a raise where the hands with the same equity call, a check with a set where the other sets bet.
+Hand type and equity don't explain those plays, so they're the ones that teach you something.
+After each answer the coach says what does explain it: blockers, draws, what the other player's
+range holds and what a bet gets to fold.
+
+- **What makes a puzzle.** The quiz reads solved flops from the library (spots by how often
+  they're played, square-rooted so the rarer pots get a turn too, and flops at random in random
+  suits) and keeps a hand when all of these hold:
+  - the solver plays it one way at least 80% of the time;
+  - most of the rest of its hand type (55% or more) plays another way, and at most 30% plays
+    like it;
+  - the same goes for the hands within 4 points of its equity (45% and 40%);
+  - playing it like the rest is a mistake by the Drill's grades, and costs at least 2.5% of the
+    pot;
+  - the decision comes up at least 4% of the time and the hand gets there at least 20% of the
+    time, so it's a spot you'll see.
+
+  The hand's own class (all its combos) is left out of both comparisons. The day's five are the
+  most surprising of these, one per flop and, when there are enough, at most two from a spot and
+  two of a kind (a call, a fold, a bet or raise, a fast play, a slowplay, holding back, a
+  different size).
+- **One quiz a day.** The set is picked from the date, so a reload or another window gives the
+  same five puzzles, and it grows with the library: newly solved spots come up too. Finding it
+  reads a dozen or more solved flops, about 450 KB; on a slow phone connection that takes about
+  6 seconds the first time each day, and the set is kept after that.
+- **After each answer**: your grade (the Drill's grades), the solver's play with your hand next
+  to how the rest of its hand type and the hands near its equity play, every action's frequency
+  and EV, the coach's explanation, and a link to the spot in the Library.
+- **Misses come back.** A puzzle you get wrong goes into the Drill's **Review mistakes**, due in
+  10 minutes and then spaced out like any other mistake. The quiz doesn't count in the Drill's
+  stats or the Progress tab, since its puzzles are picked to be hard.
+- **Your days.** The side panel lists today's puzzles, the last 14 days and your streak of days
+  with the quiz done. **Five more** deals another set once you're done (extra sets don't count
+  toward your days), and Home shows how today's quiz is going.
+
+Keys 1 to 9 pick an action and Space or Enter goes on. Your answers are kept in your browser.
 
 ## Play
 

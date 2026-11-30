@@ -249,18 +249,22 @@ function forget(id) {
 }
 
 /**
- * Records a decision made in another tab (the Play tab), in the same store as the Drill's: the
- * log entry the Progress tab reads (progress.js), and when it was a mistake, `key` (the Drill's
+ * Records a decision made in another tab (Play, the Daily quiz), in the same store as the Drill's:
+ * the log entry the Progress tab reads (progress.js), and when it was a mistake, `key` (the Drill's
  * key of the same decision, whose `src` is the source that can deal it again) goes into Review
- * mistakes. Returns the review schedule ({step: "saved", due, box}) or null.
+ * mistakes. `entry` null keeps the decision out of the log: the Daily quiz's puzzles are picked
+ * to be hard, so they'd skew your stats. Returns the review schedule ({step: "saved", due, box})
+ * or null.
  */
 export function recordDecision(entry, key = null, correct = true) {
-  data.log.push(entry);
-  data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
+  if (entry) {
+    data.log.push(entry);
+    data.log = archive(data.log, (data.daily ??= {}), LOG_MAX);
+  }
   let schedule = null;
   if (key && !correct) {
     forget(key.id);
-    const m = R.fresh(key, entry.t || Date.now());
+    const m = R.fresh(key, entry?.t || Date.now());
     data.mistakes.unshift(m);
     schedule = { step: "saved", due: m.due, box: 0 };
     const mine = data.mistakes.filter((x) => x.src === key.src);

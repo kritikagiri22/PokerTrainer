@@ -60,6 +60,7 @@ const refreshers = {
   solver: (m) => m.refreshSolver(views.solver),
   drill: (m) => m.refreshDrill(),
   home: (m) => m.refreshHome(),
+  quiz: (m) => m.refreshQuiz(),
   progress: (m) => m.refreshProgress(),
   plan: (m) => m.refreshPlan(),
   hands: (m) => m.refreshHands(),
@@ -136,6 +137,7 @@ addEventListener("hashchange", follow);
 const CODE = {
   home: () => import("./homeview.js"),
   drill: () => import("./drill.js"),
+  quiz: () => import("./quizview.js"),
   play: () => import("./playview.js"),
   live: () => import("./liveview.js"),
   study: () => import("./study.js"),
@@ -229,6 +231,7 @@ async function start(name) {
   if (name === "home") await m.initHome(v, { onDrill: drill, onShow });
   else if (name === "builder") await m.initRangeBuilder(v, { onOpenPreflop: openPreflop, onDrill: drill });
   else if (name === "play") await m.initPlay(v, { onOpenProgress: () => show("progress") });
+  else if (name === "quiz") await m.initQuiz(v, { onDrill: drill, onOpenStudy: openStudy });
   else if (name === "sheets") await m.initSheets(v);
   else if (name === "plan") await m.initPlan(v, { onDrill: drill, onShow });
   else if (name === "study") await m.initStudy(v, { onOpenSolver: solveInSolver });
