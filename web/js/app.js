@@ -10,10 +10,12 @@ import { initProgress, refreshProgress, addProgressPanel } from "./progressview.
 import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
 import { initBankroll, refreshBankroll } from "./bankrollview.js";
 import { initOpponents, refreshOpponents } from "./opponentsview.js";
+import { initPlay } from "./playview.js";
 import { initPlan, refreshPlan } from "./planview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
+  play: document.getElementById("view-play"),
   progress: document.getElementById("view-progress"),
   plan: document.getElementById("view-plan"),
   hands: document.getElementById("view-hands"),
@@ -110,6 +112,7 @@ async function drill(spec) {
 }
 
 function start(name) {
+  if (name === "play") return initPlay(views.play, { onOpenProgress: () => show("progress") });
   if (name === "plan") return initPlan(views.plan, { onDrill: drill, onShow: (view) => show(view) });
   if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
   if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
