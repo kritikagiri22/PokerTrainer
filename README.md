@@ -25,6 +25,10 @@ It has three parts:
    - **Progress** is a dashboard of your drill results over time: accuracy and EV lost per day
      or week, the situations that cost you the most and whether each one is getting better,
      your grades, streets, seats and sessions (see [Progress](#progress)).
+   - **Plan** builds you a study week from your leaks: the situations that cost you the most
+     in your imported hands and the Drill, drills on them for each day you study, the mistakes
+     due for review, and a check at the end of the week of what got better (see
+     [Study plan](#study-plan)).
    - **Hands** imports your own hand histories (PokerStars, GGPoker) and grades every decision
      you made against the solver: preflop against the charts at once, and after the flop by
      solving the hand's flop on the local server. It lists your costliest hands and situations,
@@ -268,6 +272,33 @@ The Drill keeps your last 10,000 decisions in full. Older ones are folded into d
 the tiles and charts keep counting them, while the situation breakdowns cover the last 10,000.
 If you've imported hands, an **At the table** panel shows how you played them in the same
 window.
+
+## Study plan
+
+The **Plan** tab turns your results into a week of practice.
+
+- **What you work on.** The situations that cost you the most EV (BB facing an open, flop
+  facing a bet, and so on, as in the Progress tab's leaks): in your imported hands over the last
+  90 days, which count in full since they're real money, and in the Drill over the last 30 days,
+  which count half. A situation needs 3 graded decisions in your hands or 8 in the Drill. Until
+  you have enough of your own, core spots of 6-max cash games fill the plan (BB defense, button
+  opens, c-betting, facing a c-bet, facing a 3-bet, facing turn and river bets). Pick 1 to 4.
+- **The week.** Pick the days you study and the time a day (at about 2 decisions a minute).
+  Each study day gets the mistakes due for review in the Drill (up to half the day), then drills
+  on one of your situations in turn, and the first time a situation comes up, something to read
+  about it: the chart in the Preflop solver, the simple rules in Simplify, or a turn and river
+  in Study. **Drill it** opens the Drill on exactly that situation.
+- **What's done** is counted from the Drill's log as you go: drills in the day's situation and
+  reviews of saved mistakes. Reading is ticked by hand, and you can tick anything done.
+- **The progress check** compares each situation's Drill results since the plan started with
+  the 30 days before it (and your imported hands, if any are new): learned (85% correct or
+  better), getting better, about the same, worse, or not enough practice yet (under 15
+  decisions). The last study day asks you to look at it.
+- **Next week.** When the week is over, **Make next week's plan**: what you learned leaves the
+  plan (the Drill's review keeps it fresh), what you haven't stays, and your costliest new leaks
+  join. Past weeks are listed with how much you did and how each situation went.
+
+The plan is kept in your browser.
 
 ## Hands
 
