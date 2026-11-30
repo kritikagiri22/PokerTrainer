@@ -9,6 +9,9 @@
 # Instance Admin, Storage Admin and Service Account User, and GCP_PROJECT, the project id. The VMs
 # run as that service account. Files go to the bucket gs://<project>-pokertrainer-library, which the
 # first run makes.
+#
+# Spending is capped: a run starts only if what it could cost at most, added to what every earlier
+# run could have cost at most, stays within budget_usd in the run file (scripts/gcloud/budget.py).
 name: Library on Google Cloud
 
 on:
@@ -81,6 +84,10 @@ jobs:
           gcloud storage cp -q solver/target/release/pt-solver "gs://$BUCKET/runs/$RUN/pt-solver"
           SA=$(gcloud config get-value account)
           python3 scripts/plan_shards.py --run "$RUN_FILE" --library data > shards.json
+          # The spending cap: this run at its worst, plus every earlier run at its worst, within budget_usd.
+          gcloud storage cp -q "gs://$BUCKET/spent.json" spent.json 2>/dev/null || echo '{"runs": {}}' > spent.json
+          python3 scripts/gcloud/budget.py "$RUN_FILE" shards.json spent.json "$RUN"
+          gcloud storage cp -q spent.json "gs://$BUCKET/spent.json"
           python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
           while read -r SHARD SPOTS; do
             # A spot VM, deleted rather than stopped when Google needs it back, and at most half an

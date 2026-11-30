@@ -810,7 +810,11 @@ Cloud Storage every five minutes, so a VM Google takes back loses at most a few 
 deletes itself; a last job copies the files into `library-data` and rewrites the index. It needs
 the repository secrets `GCP_SA_KEY` (a JSON key of a service account with the roles Compute
 Instance Admin, Storage Admin and Service Account User) and `GCP_PROJECT`. Give Google Cloud and
-GitHub different spots, since a spot is only ever solved by one machine at a time.
+GitHub different spots, since a spot is only ever solved by one machine at a time. Spending is capped:
+a run starts only if its worst case (every VM running to its time limit, at `price_per_hour`,
+which is set above Google's spot price for the VM and its disk) plus the worst case of every
+earlier run stays within `budget_usd`; `scripts/gcloud/budget.py` keeps the running total in the
+bucket's `spent.json`.
 
 ### Add your own spot
 

@@ -1,10 +1,12 @@
 {
-  "about": "What .github/workflows/gcloud-library.yml solves on Google Cloud when this file changes. Same fields as library-run.json (scripts/plan_shards.py), plus where and on what. jobs is the number of VMs: keep jobs x the machine's CPUs inside the project's CPU quota for the region. Don't give a spot to Google Cloud and GitHub at the same time. Keep hours at 5 or less: the job that collects the files waits at most 6 hours.",
+  "about": "What .github/workflows/gcloud-library.yml solves on Google Cloud when this file changes. Same fields as library-run.json (scripts/plan_shards.py), plus where and on what. jobs is the number of VMs: keep jobs x the machine's CPUs inside the project's CPU quota for the region. Keep hours at 5 or less: the job that collects the files waits at most 6 hours. Don't give a spot to Google Cloud and GitHub at the same time. Money: a run starts only if its most it could cost (jobs x (hours + 0.5) x price_per_hour, every VM running to its limit) plus the most every earlier run could have cost stays within budget_usd; the total is kept in the bucket's spent.json. price_per_hour is set above Google's spot price for the machine, so the real bill is lower.",
   "run": "Not started yet",
   "spots": [],
   "max_flops": 100,
   "jobs": 3,
   "hours": 5,
   "machine_type": "n2d-standard-8",
-  "zone": "us-central1-a"
+  "zone": "us-central1-a",
+  "budget_usd": 65,
+  "price_per_hour": 0.15
 }
