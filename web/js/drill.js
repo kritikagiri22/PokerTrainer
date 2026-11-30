@@ -29,6 +29,8 @@ import * as types from "./profiles.js";
 import { PF_CATS, GRADES, grade, hasSituation, leakKey as situationKey, archive } from "./progress.js";
 import { loadRows as loadHandRows, drillPool } from "./handdata.js";
 import * as R from "./review.js";
+import * as CV from "./coachview.js";
+import { postflopFacts, cardChange } from "./coach.js";
 
 const STORE = "pokertrainer.drill.v1";
 const SETTINGS = "pokertrainer.drill.settings.v1";
@@ -53,7 +55,7 @@ const settings = {
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
   live: { seat: "both", streets: [...STREETS], opponent: "gto", only: null },
   // streets: "both", "pre" or "post"; deal: "mix" (yours and others in the spot) or "mine".
-  hands: { streets: "both", deal: "mix", leak: null, only: null },
+  hands: { streets: "both", deal: "mix", leak: null, only: null, keys: null, label: null },
 };
 
 const ui = {
@@ -68,6 +70,7 @@ const ui = {
   dealing: 0, // bumped by every deal, so a slow one that was overtaken is dropped
   busy: 0, // the deal still in flight, for the "Dealing…" hint
   rangeOpen: true,
+  coachOpen: true,
   rangeView: { mode: "strategy", focus: null, pinned: true },
   watching: false, // polling a solve started from here
   early: false, // Review mistakes deals mistakes that aren't due yet (asked for when none are)
@@ -177,7 +180,7 @@ function loadSettings() {
     Object.assign(settings.flops, s.flops || {});
     const { solution, ...live } = s.live || {};
     Object.assign(settings.live, live, { only: null });
-    Object.assign(settings.hands, s.hands || {}, { only: null });
+    Object.assign(settings.hands, s.hands || {}, { only: null, keys: null, label: null });
     // Saved before player types: "exploit" meant playing against your locks.
     if (!live.opponent && solution === "exploit") settings.live.opponent = "exploit";
   } catch {}
@@ -187,7 +190,7 @@ function saveSettings() {
   try {
     const { line, ...preflop } = settings.preflop;
     const { only, ...live } = settings.live;
-    const { only: one, ...hands } = settings.hands;
+    const { only: one, keys, label, ...hands } = settings.hands;
     localStorage.setItem(SETTINGS, JSON.stringify({ source: settings.source, mix: settings.mix, preflop, flops: settings.flops, live, hands }));
   } catch {}
 }
@@ -338,8 +341,9 @@ export async function refreshDrill() {
  *   {live: {only, solution}}         the solve on pt-server: whole hands, or `only` one decision
  *                                    ({history, labels})
  *   {leak: id}                       one situation of the leak report, e.g. "pre|vsopen|5"
- *   {hands: {leak, only}}            your imported hands: one situation, or `only` one decision
- *                                    (an id from handdata.js drillPool)
+ *   {hands: {leak, only, keys, label}} your imported hands: one situation, `only` one decision
+ *                                    (an id from handdata.js drillPool), or `keys` only these hands
+ *                                    (a session from the Bankroll tab, named by `label`)
  *   {review: source}                 Review mistakes of a source ("preflop", "flops", "live", "hands")
  */
 export function openDrill(spec) {
@@ -363,11 +367,14 @@ function applySpec(spec) {
     settings.source = "live";
     settings.live.only = spec.live.only || null;
     if (spec.live.solution) settings.live.opponent = spec.live.solution === "exploit" ? "exploit" : "gto";
+    if (spec.live.opponent && types.profileById(spec.live.opponent)) settings.live.opponent = spec.live.opponent;
   } else if (spec.hands) {
     settings.source = "hands";
     settings.hands.leak = spec.hands.leak || null;
     settings.hands.only = spec.hands.only || null;
-    if (spec.hands.leak) settings.hands.streets = "both";
+    settings.hands.keys = spec.hands.keys?.length ? [...spec.hands.keys] : null;
+    settings.hands.label = settings.hands.keys ? spec.hands.label || "these hands" : null;
+    if (spec.hands.leak || settings.hands.keys) settings.hands.streets = "both";
   } else if (spec.review && SOURCES.some(([id]) => id === spec.review)) {
     settings.source = spec.review;
     settings.mode = "review";
@@ -1189,6 +1196,7 @@ async function advanceLive(hand) {
       const dead = new Set([...splitCards(node.board), ...splitCards(hand.combos.oop), ...splitCards(hand.combos.ip)]);
       const card = pick(ALL_CARDS.filter((c) => !dead.has(c)));
       const street = splitCards(node.board).length === 3 ? "turn" : "river";
+      (hand.changes ??= {})[street] = cardChange(node, cardId(card), hand.hero);
       hand.history.push(cardId(card));
       hand.steps.push({ type: "card", card, street });
       hand.labels.push(`${cap(street)} ${card}`);
@@ -1324,6 +1332,7 @@ async function renderHandsSettings(el) {
     ${s.only ? `<div class="onlyspot"><span>Only this decision: <b>${esc(only ? (only.kind === "pre" ? only.spot : `${cap(only.street)}, ${handDate(only.t)}`) : "not in your hands")}</b></span>
       <button class="x" id="dr-unonly" title="Drill all your mistakes">×</button></div>` : ""}
     ${s.leak && !s.only ? `<div class="onlyspot"><span>Only: <b>${esc(leakLabel(s.leak))}</b></span><button class="x" id="dr-unleak" title="Drill every situation">×</button></div>` : ""}
+    ${s.keys && !s.only ? `<div class="onlyspot"><span>Only <b>${esc(s.label || "these hands")}</b></span><button class="x" id="dr-unkeys" title="Drill all your hands">×</button></div>` : ""}
     <p class="meta">${pool.all.length} mistake${pool.all.length === 1 ? "" : "s"} in ${pool.rows.length} hand${pool.rows.length === 1 ? "" : "s"}:
       ${pre} preflop, ${pool.all.length - pre} after the flop (from the hands you analyzed).</p>
     ${s.only ? "" : `<label>Streets <select id="dr-hstreets">
@@ -1358,6 +1367,12 @@ async function renderHandsSettings(el) {
     renderHandsSettings(el);
     deal();
   });
+  $("#dr-unkeys")?.addEventListener("click", () => {
+    s.keys = null;
+    s.label = null;
+    renderHandsSettings(el);
+    deal();
+  });
 }
 
 async function dealHands() {
@@ -1370,6 +1385,10 @@ async function dealHands() {
     list = list.filter((x) => x.id === s.only);
     if (!list.length) return { message: "That decision isn't in your hands any more. Clear it to drill all your mistakes." };
   } else {
+    if (s.keys) {
+      const keys = new Set(s.keys);
+      list = list.filter((x) => keys.has(x.key));
+    }
     if (s.leak) list = list.filter((x) => handLeak(x) === s.leak);
     if (s.streets !== "both") list = list.filter((x) => x.kind === s.streets);
     if (!list.length) return { message: "None of your mistakes match these settings." };
@@ -1515,7 +1534,7 @@ async function dealReview() {
 function drillingOneSpot() {
   if (settings.source === "preflop") return !!settings.preflop.line;
   if (settings.source === "live") return !!settings.live.only;
-  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak);
+  if (settings.source === "hands") return !!(settings.hands.only || settings.hands.leak || settings.hands.keys);
   return false;
 }
 
@@ -1646,6 +1665,7 @@ function answer(choice) {
   const g = grade(lossBb, q.pot, q.freq[choice]);
   q.lossBb = lossBb;
   q.grade = g;
+  q.coach = coachFacts(q).catch(() => null);
   record(q, choice, lossBb, g);
   if (q.src === "live" && !q.hand.single) continueLive(q, choice, g, lossBb);
 
@@ -1669,7 +1689,7 @@ function continueLive(q, choice, g, lossBb) {
     step = sampleIndex(q.freq);
     q.goesOnWith = node.actions[step];
   }
-  hand.decisions.push({ street: streetOf(node.board), chose: q.actions[choice].text, best: q.actions[q.bestIndex].text, lossBb, grade: g });
+  hand.decisions.push({ street: streetOf(node.board), chose: q.actions[choice].text, best: q.actions[q.bestIndex].text, lossBb, grade: g, coach: q.coach });
   playStep(hand, node, step, "hero", { grade: g, chosen: step === choice ? null : node.actions[choice] });
 }
 
@@ -1717,6 +1737,10 @@ function renderResult(q) {
       <button id="dr-next" class="primary">${next} <kbd>Space</kbd></button>
       ${links.join("")}
     </div>
+    <details class="coach" id="dr-coach" ${ui.coachOpen ? "open" : ""}>
+      <summary>Coach: why the solver plays it this way</summary>
+      <div id="dr-coachbody"><p class="meta">Working it out…</p></div>
+    </details>
     <details class="drillrange" id="dr-range" ${ui.rangeOpen ? "open" : ""}>
       <summary>How ${who} plays every hand here</summary>
       <div id="dr-rangebody"></div>
@@ -1731,6 +1755,84 @@ function renderResult(q) {
     if (det.open) renderRange(q);
   };
   if (ui.rangeOpen) renderRange(q);
+  const coach = res.querySelector("#dr-coach");
+  coach.ontoggle = () => {
+    ui.coachOpen = coach.open;
+    if (coach.open) renderCoach(q);
+  };
+  if (ui.coachOpen) renderCoach(q);
+}
+
+// ---- The coach -------------------------------------------------------------------------------
+
+/** The coach's facts for an answered question (coach.js), or null when there's nothing to explain. */
+async function coachFacts(q) {
+  const facing = q.toCall > 0 ? (q.leak?.type === "raise" ? "raise" : "bet") : null;
+  if (isPre(q)) return CV.preflopFacts(q.pack, q.spot.history, q.combo, q.choice);
+  if (q.src === "flops") {
+    return CV.libraryFacts({ sol: q.sol, node: q.node, combo: q.combo, board: q.flop, names: q.names, chosen: q.choice, aggressor: CV.aggressorOf(q.spot) });
+  }
+  if (q.src === "live") {
+    const { hand } = q;
+    return CV.serverFacts(api, {
+      history: q.key.history, solution: hand.solution, combo: q.combo, names: q.names, chosen: q.choice,
+      change: await liveChange(q), aggressor: CV.aggressorOf(hand.status?.spot), facing,
+    });
+  }
+  if (q.src === "hands" && q.post) {
+    // The analysis saved the coach's facts for your own hand. Another hand of the spot asks the
+    // solve on pt-server while it's still the one loaded, and otherwise gets what the saved node has.
+    const item = q.fromHand;
+    const saved = item?.coach;
+    if (q.mine && saved) return { ...saved, chosen: q.choice };
+    const extra = { names: q.names, combo: q.combo, chosen: q.choice, change: saved?.change || null, aggressor: saved?.aggressor || null, facing };
+    if (item?.history && (await handSolveLoaded(item))) {
+      try {
+        const facts = await CV.serverFacts(api, { history: item.history, ...extra });
+        // Only when it's the same solve: the EVs match the ones this question grades against.
+        const ev = facts?.hand?.ev;
+        if (ev && ev.length === q.ev.length && ev.every((v, i) => Math.abs(v - q.ev[i]) <= 0.01)) return facts;
+      } catch {}
+    }
+    return postflopFacts({ node: q.node, ...extra });
+  }
+  return null;
+}
+
+/** Whether pt-server still has the finished solve a hand was analyzed with. */
+async function handSolveLoaded(item) {
+  const status = await api("status").catch(() => null);
+  return !!(status && status.state === "done" && status.solutions?.gto && status.spot?.id === item.spotId && status.board === item.flop);
+}
+
+/**
+ * How the turn or river card moved your range's equity, for a decision on your solve. A whole hand
+ * noted it when the card came; a single decision looks for the card's chance node on its line.
+ */
+async function liveChange(q) {
+  const { hand } = q;
+  const street = streetOf(q.board);
+  if (!hand.single || street === "flop") return hand.changes?.[street] || null;
+  const h = q.key.history;
+  for (let k = h.length - 1; k >= 0; k--) {
+    const n = await api("node", { history: h.slice(0, k), solution: hand.solution });
+    if (n.type === "chance") return cardChange(n, h[k], q.hero);
+  }
+  return null;
+}
+
+async function renderCoach(q) {
+  const body = ui.root.querySelector("#dr-coachbody");
+  if (!body || q.coachHtml) {
+    if (body && q.coachHtml) body.innerHTML = q.coachHtml;
+    return;
+  }
+  const facts = await q.coach;
+  if (current !== q) return;
+  const expl = CV.explain(facts);
+  q.coachHtml = expl ? CV.explanationHtml(expl) : `<p class="meta">The coach has nothing to add for this decision.</p>`;
+  const now = ui.root.querySelector("#dr-coachbody");
+  if (now) now.innerHTML = q.coachHtml;
 }
 
 /** When a saved or reviewed mistake comes back. */
@@ -1894,8 +1996,35 @@ function renderHandSummary(q) {
       <tbody>${rows}</tbody>
     </table>
     <p class="meta">EV lost this hand: <b>${total.toFixed(2)}bb</b>. The result of one hand is luck; the EV you lose is what costs you over time.</p>
-    <div class="next"><button id="dr-next" class="primary">Next hand <kbd>Space</kbd></button></div>`;
+    <div class="next"><button id="dr-next" class="primary">Next hand <kbd>Space</kbd></button></div>
+    <details class="coach" id="dr-review" ${ui.coachOpen ? "open" : ""}>
+      <summary>Coach's review, street by street</summary>
+      <div id="dr-reviewbody"><p class="meta">Working it out…</p></div>
+    </details>`;
   table.querySelector("#dr-next").onclick = () => deal();
+  const review = table.querySelector("#dr-review");
+  review.ontoggle = () => (ui.coachOpen = review.open);
+  renderReview(q);
+}
+
+/** Each of your decisions in a finished hand: the coach's verdict and why, with the rest a click away. */
+async function renderReview(q) {
+  const facts = await Promise.all(q.hand.decisions.map((d) => d.coach || null));
+  if (current !== q) return;
+  const body = ui.root.querySelector("#dr-reviewbody");
+  if (!body) return;
+  const parts = q.hand.decisions.map((d, i) => {
+    const expl = CV.explain(facts[i]);
+    const head = `<h4>${cap(d.street)}: you ${esc(d.chose.toLowerCase())} <span class="mark ${d.grade.cls}" title="${d.grade.label}">${MARK[d.grade.cls]}</span></h4>`;
+    if (!expl) return `<div class="coach-step">${head}<p class="meta">The coach couldn't explain this one.</p></div>`;
+    const why = expl.items.filter((it) => it.key === "why" || it.key === "caution");
+    const rest = expl.items.filter((it) => it.key !== "why" && it.key !== "caution");
+    return `<div class="coach-step">${head}
+      ${CV.explanationHtml({ headline: expl.headline, items: why })}
+      ${rest.length ? `<details class="coach-more"><summary>Board, ranges, sizing and more</summary>${CV.explanationHtml({ headline: "", items: rest }, { headline: false })}</details>` : ""}
+    </div>`;
+  });
+  body.innerHTML = parts.join("") || `<p class="meta">No decisions to review.</p>`;
 }
 
 // ---- Stats, recent decisions and leaks -----------------------------------------------------

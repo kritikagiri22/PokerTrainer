@@ -163,10 +163,13 @@ export async function analyzeHand(row, { onStatus, rake } = {}) {
   }
   if (status.state === "failed") throw new Error(status.error || "The solve failed.");
   if (status.spot?.id !== setup.spot.id || !status.solutions?.gto) throw new Error("Another solve replaced this one before it finished.");
-  const walk = await H.walkPostflop(row.hand, setup, (history) => api("node", { history, solution: "gto" }));
+  const walk = await H.walkPostflop(row.hand, setup, (history) => api("node", { history, solution: "gto" }), {
+    coach: (history) => api("coach", { history, solution: "gto" }),
+  });
   const analysis = {
     key: row.hand.key, chart: row.chart.id, t: Date.now(), spot: setup.spot, board: setup.board, hero: setup.hero,
     players: setup.players, added: setup.added, decisions: walk.decisions, reason: walk.reason,
+    reads: walk.reads, changes: walk.changes,
     exploitability: status.solutions.gto.exploitability_pct, iterations: status.solutions.gto.iterations,
   };
   await store.saveAnalysis(analysis);
@@ -180,7 +183,7 @@ export async function analyzeHand(row, { onStatus, rake } = {}) {
  * The decisions from your hands that the Drill deals: the ones you got wrong, preflop (a chart
  * decision) and after the flop (the solver's node, saved with the analysis).
  *   {id, kind: "pre", key, t, chart, history, combo, seat, cat, spot, loss, g}
- *   {id, kind: "post", key, t, index, node, line, combo, street, type, names, loss, g}
+ *   {id, kind: "post", key, t, index, node, line, combo, street, type, names, loss, g, coach, history, spotId, flop}
  */
 export function drillPool(rows) {
   const out = [];
@@ -195,6 +198,7 @@ export function drillPool(rows) {
       out.push({
         id: `${hand.key}|post|${i}`, kind: "post", key: hand.key, t: hand.t, index: i, node: d.node, line: d.line, combo: hand.cards,
         street: H.STREETS[d.street], type: d.type, names: { oop: post.spot.oop, ip: post.spot.ip }, loss: d.loss, g: d.g,
+        coach: d.coach || null, history: d.history, spotId: post.spot.id, flop: post.board,
       });
     });
   }
