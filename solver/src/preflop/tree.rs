@@ -234,6 +234,13 @@ pub fn pot_growth(spr: f64) -> f64 {
     1.0 + 1.2 * spr / (spr + 0.6)
 }
 
+/// The rake expected from a pot that sees the flop with `pot` in it: the rate times the pot it
+/// is expected to grow to, times `impact` (the share of it the model charges, 1 for all of
+/// it), capped.
+pub fn expected_rake(rake: &Rake, pot: f64, spr: f64, impact: f64) -> f64 {
+    (impact * rake.rate * pot * pot_growth(spr)).min(if rake.cap_bb > 0.0 { rake.cap_bb } else { f64::INFINITY })
+}
+
 fn round2(x: f64) -> f64 {
     (x * 100.0).round() / 100.0
 }
@@ -382,7 +389,7 @@ impl Builder<'_> {
             let pot = st.pot();
             let behind = (self.stack() - st.bet).max(0.0);
             let spr = if behind < 1e-9 { 0.0 } else { behind / pot };
-            let rake = (self.cfg.rake.rate * pot * pot_growth(spr)).min(if self.cfg.rake.cap_bb > 0.0 { self.cfg.rake.cap_bb } else { f64::INFINITY });
+            let rake = expected_rake(&self.cfg.rake, pot, spr, 1.0);
             let mut players = alive;
             players.sort_by_key(|&s| postflop_order(s));
             self.showdowns.push(Showdown { node: id, players, pot, rake, spr, aggressor: st.aggressor });

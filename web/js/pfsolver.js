@@ -185,6 +185,7 @@ async function renderChecks(root) {
   const cfg = pack.config;
   const caveats = [
     !(cfg.rake?.rate > 0) && "This chart has no rake, so playing a little wider than the published numbers is expected.",
+    cfg.rake?.rate > 0 && cfg.postflop !== "equity" && "With rake, the solver's postflop model carries a correction fit to these published numbers (README, Accuracy and limits), so a raked chart landing within them is partly by design.",
     cfg.stack_bb !== (ref?.stack_bb ?? 100) && `The published numbers are for ${ref?.stack_bb ?? 100}bb stacks; this chart is ${cfg.stack_bb}bb.`,
   ].filter(Boolean);
   const sources = Object.values(ref?.sources || {}).map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></li>`).join("");
