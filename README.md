@@ -38,6 +38,8 @@ It has three parts:
      live ones you log), by stake and date, with your win rate, the rake you paid, how lucky your
      all-ins were, and what the leaks the solver finds in the same hands cost you in money (see
      [Bankroll](#bankroll)).
+   - **Variance** turns your real win rate into a risk of ruin, the swings to expect, the
+     bankroll your stake needs and what it takes to move up (see [Variance](#variance)).
    - **Opponents** profiles every player in your imported hands: VPIP, PFR, 3-bet, c-bets,
      folds to c-bets, aggression and showdowns, the player type each one plays like and what to
      do against them (see [Opponents](#opponents)).
@@ -372,7 +374,38 @@ table.
 
 Logged sessions, tags, notes and the bankroll are kept in your browser (localStorage). **Save a
 backup** downloads them as JSON, which **Import a backup** merges back in (on another browser
-too), and **Spreadsheet (CSV)** saves every session shown.
+too), and **Spreadsheet (CSV)** saves every session shown. **Your risk of ruin and the roll to
+move up** opens the Variance tab.
+
+## Variance
+
+The **Variance** tab shows how far your real win rate can swing, and what bankroll it needs. It
+starts from your numbers in the Bankroll tab: your win rate (or the one without all-in luck), its
+standard deviation from your sessions, the hands it's measured over, your bankroll, the stake you
+play most and your hands an hour. Change any of them, or set your own; **Back to your numbers**
+undoes it.
+
+- **Risk of ruin**: the chance of ever losing the bankroll, exp(−2 × win rate × bankroll ÷
+  standard deviation²) with both in bb per 100 hands. With **Allow for how sure the win rate
+  is** (on by default), it's averaged over the win rates your sample could really be: 3bb per
+  100 over 20,000 hands could be anywhere from −9 to +15, and any chance you're not a winner is
+  a chance of going broke.
+- **A simulation** of 1,000 runs of 10,000 to a million hands: the chance of going broke within
+  them, the chance of being down at the end, the worst downswing (in a typical run and in 1 run
+  in 20) and the longest stretch without a new high, in hands and hours. The chart shows the
+  middle half and 90% of the runs, the typical run, the expected line, 20 single runs and where
+  you'd be broke, in buy-ins (100bb). **Run again** deals new runs.
+- **How sure your win rate is**: the range the true win rate is in 95% of the time, and how
+  many hands it takes to tell it from breaking even.
+- **Bankroll for your stake**: the buy-ins for a 10%, 5%, 1% and 0.1% risk of ruin.
+- **Moving up**: the bankroll the next stake needs for a 5% and a 1% risk of ruin at the win
+  rate you expect there (three quarters of yours to start with, since games get tougher), how
+  much more that is and how many hands at today's stake win it, and your risk of ruin if you
+  moved up today.
+
+Results are modeled as a random walk with your win rate and standard deviation, the usual model
+for cash games. It leaves out tilt, game changes and moving down after losses, so real swings
+are, if anything, wilder.
 
 ## Opponents
 

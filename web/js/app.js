@@ -9,6 +9,7 @@ import { initSimplify } from "./simplifyview.js";
 import { initProgress, refreshProgress, addProgressPanel } from "./progressview.js";
 import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
 import { initBankroll, refreshBankroll } from "./bankrollview.js";
+import { initVariance, refreshVariance } from "./varianceview.js";
 import { initOpponents, refreshOpponents } from "./opponentsview.js";
 import { initPlay } from "./playview.js";
 import { initPlan, refreshPlan } from "./planview.js";
@@ -20,6 +21,7 @@ const views = {
   plan: document.getElementById("view-plan"),
   hands: document.getElementById("view-hands"),
   bankroll: document.getElementById("view-bankroll"),
+  variance: document.getElementById("view-variance"),
   opponents: document.getElementById("view-opponents"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
@@ -52,6 +54,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "plan") return started[name].then(() => refreshPlan());
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
   if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
+  if (refresh && name === "variance") return started[name].then(() => refreshVariance());
   if (refresh && name === "opponents") return started[name].then(() => refreshOpponents());
   return started[name];
 }
@@ -122,7 +125,8 @@ function start(name) {
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
-  if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand });
+  if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand, onOpenVariance: () => show("variance") });
+  if (name === "variance") return initVariance(views.variance, { onOpenBankroll: () => show("bankroll") });
   if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
   if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
   return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });

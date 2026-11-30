@@ -440,6 +440,7 @@ function bankrollHtml(all, cur) {
     ${levels.length && (st.start || state.data.moves.length) ? `<ul class="br-levels">${levels.map((l) => `<li><span>${esc(l.label)} ${l.venue}</span>
       <b class="${l.ok ? "up" : "down"}">${l.buyins.toFixed(1)} buy-ins</b></li>`).join("")}</ul>
       <p class="hint">A buy-in is 100 big blinds. ${levels.some((l) => !l.ok) ? `Under ${st.buyins} buy-ins a normal downswing can cost you the bankroll for that stake.` : `Every stake you play has ${st.buyins} buy-ins or more behind it.`}</p>` : ""}
+    ${state.hooks.onOpenVariance ? `<p class="hint"><button class="link" data-act="variance">Your risk of ruin and the roll to move up</button></p>` : ""}
     <form id="br-move" class="br-form br-compact">
       <label>Deposit (+) or withdrawal (−) <input type="number" name="amount" step="any" required></label>
       <label>On <input type="date" name="date" value="${P.dayKey(Date.now())}"></label>
@@ -562,7 +563,9 @@ function onClick(e) {
     if (!b || b.tagName === "FORM") return;
     const act = b.dataset.act;
     const id = b.dataset.id;
-    if (act === "new") {
+    if (act === "variance") {
+      state.hooks.onOpenVariance?.();
+    } else if (act === "new") {
       state.editing = "new";
       render();
       state.root.querySelector("#br-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
