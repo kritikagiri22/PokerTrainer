@@ -6,7 +6,8 @@
 // A session (localStorage pokertrainer.live.v1, `active`):
 //   {id, t (start, ms), sb, bb, cur, venue, seats (players at the table), straddle (money, 0 for
 //    none), rake: {rate, cap, drop} (cap and drop in money, taken when a flop is seen),
-//    buyins: [{t, amount}], stack, notes: [{t, text}], hands: [{key, log}]}
+//    buyins: [{t, amount}], stack, notes: [{t, text}], hands: [{key, log}], quiet (the Tilt tab's
+//    warnings you hid, tiltrules.js)}
 // A hand being logged (a "log"), replayed from the start after every tap so undo is just a pop:
 //   {n (players), hero (position index, UTG first), cards ("AhKd"), stacks: {hero, others},
 //    names: {position: name}, actions: [{p, kind, to}], board: ["Ks", ...], shown: {p: combo},

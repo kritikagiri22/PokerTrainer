@@ -33,6 +33,7 @@ export const VIEWS = {
   plan: { label: "Plan", name: "Study plan", desc: "A study week built from your leaks, with a check of what got better." },
   bankroll: { label: "Bankroll", name: "Bankroll", desc: "Your sessions, win rate, rake and all-in luck, by stake." },
   variance: { label: "Variance", name: "Variance", desc: "Risk of ruin, the swings to expect and what it takes to move up." },
+  tilt: { label: "Tilt", name: "Tilt and session quality", desc: "How well you play each session, and whether big losses, being stuck or long sessions make you play worse." },
 };
 
 /** The groups along the top, each with its tabs in order. */
@@ -42,7 +43,7 @@ export const GROUPS = [
   { id: "study", label: "Study", desc: "Learn how the solver plays.", views: ["study", "reports", "depths", "simplify", "sheets", "builder"] },
   { id: "solve", label: "Solve", desc: "Run the solvers on your own spots.", views: ["pfsolver", "solver", "multiway", "ranges"] },
   { id: "review", label: "Review", desc: "Go over the hands you played and the players you met.", views: ["hands", "exploits", "opponents"] },
-  { id: "track", label: "Track", desc: "Your results and your study over time.", views: ["progress", "plan", "bankroll", "variance"] },
+  { id: "track", label: "Track", desc: "Your results and your study over time.", views: ["progress", "plan", "bankroll", "variance", "tilt"] },
 ];
 
 export const HOME = "home";

@@ -16,7 +16,7 @@ It has three parts:
    the top, **Play** (Drill, Daily quiz, Play vs solver, Live), **Study** (Library, Reports, Stack depth,
    Simplify, Cheat sheets, Range builder), **Solve** (the preflop, postflop and multiway solvers
    and Range vs range), **Review** (Hands, Exploits, Opponents) and **Track** (Progress, Plan,
-   Bankroll, Variance), with the open group's tabs in a row under them (see
+   Bankroll, Variance, Tilt), with the open group's tabs in a row under them (see
    [Home and the tabs](#home-and-the-tabs)).
    - **Home** shows what to study today from your study plan, your costliest leak with a button
      to drill it, today's Daily quiz, the mistakes due for review, your week in the Drill, a live
@@ -56,6 +56,10 @@ It has three parts:
      [Bankroll](#bankroll)).
    - **Variance** turns your real win rate into a risk of ruin, the swings to expect, the
      bankroll your stake needs and what it takes to move up (see [Variance](#variance)).
+   - **Tilt** measures how well you play each session of your hands, and whether you play worse
+     after a big loss or a bad beat, when you're stuck, late in a long session or at some time of
+     day, by the hands you play and the EV your decisions lose against the solver. The Live tab
+     warns you at the table when a session breaks your stop-loss or time rules (see [Tilt](#tilt)).
    - **Opponents** profiles every player in your imported hands: VPIP, PFR, 3-bet, c-bets,
      folds to c-bets, aggression and showdowns, the player type each one plays like and what to
      do against them (see [Opponents](#opponents)).
@@ -188,7 +192,7 @@ them:
 | **Study** | Library, Reports, Stack depth, Simplify, Cheat sheets, Range builder | learning how the solver plays |
 | **Solve** | Preflop, Postflop, Multiway, Range vs range | running the solvers on your own spots |
 | **Review** | Hands, Exploits, Opponents | the hands you played and the players you met |
-| **Track** | Progress, Plan, Bankroll, Variance | your results and your study over time |
+| **Track** | Progress, Plan, Bankroll, Variance, Tilt | your results and your study over time |
 
 A group opens the tab you used last in it. Every tab has its own address (`#drill`,
 `#bankroll`, `#solver`), so the browser's Back button goes to the tab you were on before, a
@@ -471,6 +475,10 @@ reloads mid-hand.
   time, your stack and your result. Rebuys and add-ons go in **Session**, and so does your chip
   count now and then: most hands aren't logged, so the stack is only right when you set it.
   **End session** saves it to the Bankroll (buy-ins, cash-out, length, hands, tags and a note).
+- **Your rules.** Under the bar, the session warns you when you're past the stop-loss or the
+  longest session you set in the [Tilt](#tilt) tab, when you reach the hour your hands show your
+  play drops, and for 10 minutes after you log a hand that lost a big pot, with what your own
+  hands show about your play then. **Hide** puts a warning away for the rest of the session.
 - **Logging a hand.** Tap your seat and your two cards, then the action: every bet and raise has
   size buttons (opens in big blinds, 3-bets in times the raise, bets in shares of the pot) or
   type an amount, **Folds to** skips the seats that folded, and **The rest fold** folds everyone
@@ -561,6 +569,45 @@ undoes it.
 Results are modeled as a random walk with your win rate and standard deviation, the usual model
 for cash games. It leaves out tilt, game changes and moving down after losses, so real swings
 are, if anything, wilder.
+
+## Tilt
+
+The **Tilt** tab measures how well you play each session of your imported hands, and whether you
+play worse after a big loss or a bad beat, after a big win, when you're stuck, late in a long
+session or at some time of day. In each of those spots it looks at two things: how many hands you
+play (VPIP and PFR, the usual first sign of tilt) and the EV your decisions lose against the
+solver, preflop in every hand (against the preflop chart) and after the flop in the hands you
+analyzed in the Hands tab.
+
+- **How you play under pressure.** The spots where you play worse than usual, a sentence each
+  ("For 20 hands after losing a pot of 30bb or more, you play more hands (VPIP +16 points)"), and
+  what playing worse there cost you in EV, in big blinds and in money at your main stake.
+- **When you play worse.** Each spot against your usual play (the hands in none of them): the 20
+  hands after you lose a pot of 30bb or more, after a bad beat (losing 20bb or more all in as a
+  60% favorite or better), after you win a pot of 30bb or more, when you're stuck 2 buy-ins or
+  more in the session, and past 3 hours into a session. A hand can be in two spots at once (a big
+  loss often leaves you stuck, and long sessions see more big pots), so each verdict comes from one
+  regression of all the spots together, which gives each spot its own effect instead of blaming
+  one for another. **Worse** means more hands played or more EV lost than chance explains (about
+  95% sure), by enough to matter. Each comparison needs 50 graded hands on both sides.
+- **Over a session.** Your EV lost preflop and your VPIP by hours into the session, and the hour
+  after which your play drops, if there is one. If your longest-session rule is past it, the tab
+  says so.
+- **Time of day.** The same by when you played: morning, afternoon, evening and night.
+- **Your sessions.** Every session from your hands (the Bankroll tab's sessions: hands at one site
+  less than 30 minutes apart) with its result, VPIP and PFR, EV lost preflop, big pots and a
+  grade: **C-game** if it lost more preflop than chance explains next to all your sessions,
+  **A-game** if less, **B-game** otherwise. Open one for a chart of your result hand by hand with
+  its big pots and the hands after them, its costliest decisions, and buttons to tag how you felt.
+- **Your read and the solver's.** The sessions you tagged (A-game, Tired, Tilted, Distracted…,
+  here or in the Bankroll tab) against your other sessions: does the solver agree with how you
+  felt?
+- **Your rules.** A stop-loss in buy-ins of 100 big blinds, your longest session, the pot that
+  counts as big and how many hands after one to watch. The spots above use them, and the
+  [Live](#live) tab warns you at the table when a session breaks them.
+
+Sessions you log in the Live tab are left out of the measurements: only the hands worth a look get
+logged at the table, so they'd skew the numbers.
 
 ## Exploits
 

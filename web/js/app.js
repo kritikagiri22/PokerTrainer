@@ -68,6 +68,7 @@ const refreshers = {
   bankroll: (m) => m.refreshBankroll(),
   exploits: (m) => m.refreshExploits(),
   variance: (m) => m.refreshVariance(),
+  tilt: (m) => m.refreshTilt(),
   opponents: (m) => m.refreshOpponents(),
 };
 
@@ -157,6 +158,7 @@ const CODE = {
   plan: () => import("./planview.js"),
   bankroll: () => import("./bankrollview.js"),
   variance: () => import("./varianceview.js"),
+  tilt: () => import("./tiltview.js"),
 };
 
 /** Opens a tab and hands back its code, once the tab is ready. */
@@ -249,6 +251,7 @@ async function start(name) {
     await m.initProgress(v, { onDrill: drill });
   } else if (name === "bankroll") await m.initBankroll(v, { onDrill: drill, onOpenHand: showHand, onOpenVariance: () => show("variance") });
   else if (name === "variance") await m.initVariance(v, { onOpenBankroll: () => show("bankroll") });
+  else if (name === "tilt") await m.initTilt(v, { onOpenHand: showHand, onShow: (view) => show(view) });
   else if (name === "exploits") await m.initExploits(v, { onDrill: drill, onOpenHand: showHand, onSolve: solveInSolver });
   else if (name === "opponents") await m.initOpponents(v, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
   else if (name === "live") await m.initLive(v, { onOpenHand: showHand });
