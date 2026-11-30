@@ -175,7 +175,7 @@ jobs:
               OPT=(); [ "$M" = spot ] && OPT=(--instance-market-options "$SPOT")
               for P in none profile; do
                 PR=(); [ "$P" = profile ] && PR=(--iam-instance-profile "Name=$ROLE")
-                R=$(aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type "$T" --count 1 "${OPT[@]}" "${PR[@]}" 2>&1)
+                R=$(aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type "$T" --count 1 "${OPT[@]}" "${PR[@]}" 2>&1 || true)
                 case "$R" in *DryRunOperation*) V=allowed;; *"service control policy"*) V="denied by the account's guardrail";; *) V=$(echo "$R" | head -c 160);; esac
                 echo "$T $M role=$P: $V"
               done
