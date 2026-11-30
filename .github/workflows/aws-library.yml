@@ -25,6 +25,9 @@ on:
       collect:
         description: "Only collect the files of an earlier run (its id) into library-data"
         required: false
+      probe:
+        description: "Only check which VM setups the account may start (a dry run: nothing starts)"
+        required: false
 
 env:
   RUN_FILE: .github/aws-run.json
@@ -39,7 +42,7 @@ concurrency:
 
 jobs:
   start:
-    if: github.event.inputs.collect == ''
+    if: github.event.inputs.collect == '' && github.event.inputs.probe == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -131,8 +134,51 @@ jobs:
                 --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
                 --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME},{Key=library-run,Value=$RUN}]" \
                 --user-data file://user-data.sh --query 'Instances[0].InstanceId' --output text \
-                < /dev/null && { echo "shard $SHARD on $T: $SPOTS"; break; }
+                < /dev/null && { echo "shard $SHARD on $T: $SPOTS"; echo "$SHARD" >> started.txt; break; }
               echo "::warning::shard $SHARD didn't start on $T"
+            done
+          done
+          # Book only the VMs that started.
+          STARTED=$(wc -l < started.txt 2> /dev/null || echo 0)
+          python3 - "$RUN" "$STARTED" "$HOURS" "$PRICE" <<'PY'
+          import json, sys
+          run, n, hours, price = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
+          spent = json.load(open("spent.json"))
+          spent["runs"][run] = round(n * (hours + 0.5) * price, 2)
+          spent.setdefault("vms", {})[run] = n
+          json.dump(spent, open("spent.json", "w"), indent=1)
+          print(f"{n} VMs started; booked ${spent['runs'][run]:.2f}")
+          PY
+          aws s3 cp --quiet spent.json "s3://$BUCKET/spent.json"
+          [ "$STARTED" -gt 0 ] || { echo "::error::No VM started"; exit 1; }
+
+  probe:
+    if: github.event.inputs.probe != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+      - name: Try VM setups without starting them
+        run: |
+          REGION=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('region', 'us-east-2'))")
+          export AWS_DEFAULT_REGION=$REGION AWS_REGION=$REGION
+          AMI=$(aws ec2 describe-images --owners 099720109477 --filters \
+            "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" "Name=state,Values=available" \
+            --query 'sort_by(Images, &CreationDate)[-1].ImageId' --output text)
+          SPOT='{"MarketType":"spot","SpotOptions":{"SpotInstanceType":"one-time","InstanceInterruptionBehavior":"terminate"}}'
+          for T in c6a.2xlarge c7i-flex.2xlarge m7i-flex.2xlarge c7i-flex.large t3.micro c6a.large; do
+            for M in on-demand spot; do
+              OPT=(); [ "$M" = spot ] && OPT=(--instance-market-options "$SPOT")
+              for P in none profile; do
+                PR=(); [ "$P" = profile ] && PR=(--iam-instance-profile "Name=$ROLE")
+                R=$(aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type "$T" --count 1 "${OPT[@]}" "${PR[@]}" 2>&1)
+                case "$R" in *DryRunOperation*) V=allowed;; *"service control policy"*) V="denied by the account's guardrail";; *) V=$(echo "$R" | head -c 160);; esac
+                echo "$T $M role=$P: $V"
+              done
             done
           done
 
