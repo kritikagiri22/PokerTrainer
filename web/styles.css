@@ -1038,6 +1038,31 @@ table.report td.heat { text-align: right; background: color-mix(in srgb, var(--a
 .verdict-chip.ok { background: var(--ok); }
 .verdict-chip.bad { background: var(--bad); }
 
+/* Stack depth: one spot from 40bb to 260bb */
+.dg-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
+.dg-main { display: grid; gap: 12px; min-width: 0; }
+.dg-main .panel { margin: 0; }
+.dg-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.dg-depth { display: flex; flex-direction: column; min-width: 84px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.dg-depth b { font-size: 14px; }
+.dg-depth small { font-size: 11px; color: var(--muted); }
+.dg-depth.solved { border-color: var(--good); }
+.dg-depth.empty, .dg-depth.none { opacity: 0.6; border-style: dashed; }
+.dg-depth.few { border-color: var(--ok); }
+.dg-scroll { overflow-x: auto; }
+table.dg-table th { cursor: default; }
+table.dg-table tbody th { text-align: left; color: var(--text); font-weight: 600; border-top: 1px solid var(--line); padding: 6px 8px; white-space: nowrap; }
+table.dg-table td small { display: block; color: var(--muted); font-size: 11px; }
+table.dg-table td.dg-na { color: var(--muted); font-size: 12px; }
+table.dg-table tr.dg-sep th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 12px; }
+table.dg-table tr.dg-total th, table.dg-table tr.dg-total td { font-weight: 700; }
+.dg-heat { background: color-mix(in srgb, var(--act-agg-2) calc(var(--v) * 0.6), transparent); }
+.dg-notes { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.dg-notes li { margin: 4px 0; }
+.dg-flop { display: inline-block; margin-right: 8px; }
+.dg-flop select { display: inline-block; width: auto; margin-left: 6px; }
+@media (max-width: 900px) { .dg-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* Exploits: how a strong player would attack you */
 .xp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; max-width: 1200px; }
 .xp-main, .xp-side { display: grid; gap: 12px; min-width: 0; }

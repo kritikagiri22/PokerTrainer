@@ -15,6 +15,7 @@ import { initPlay } from "./playview.js";
 import { initPlan, refreshPlan } from "./planview.js";
 import { initSheets } from "./cheatsheetview.js";
 import { initRangeBuilder } from "./rangebuilderview.js";
+import { initDepths } from "./depthview.js";
 import { initExploits, refreshExploits } from "./exploitview.js";
 import { initLive, refreshLive } from "./liveview.js";
 
@@ -31,6 +32,7 @@ const views = {
   exploits: document.getElementById("view-exploits"),
   study: document.getElementById("view-study"),
   reports: document.getElementById("view-reports"),
+  depths: document.getElementById("view-depths"),
   simplify: document.getElementById("view-simplify"),
   sheets: document.getElementById("view-sheets"),
   pfsolver: document.getElementById("view-pfsolver"),
@@ -134,6 +136,7 @@ function start(name) {
   if (name === "solver") return initSolver(views.solver, { onDrill: drill });
   if (name === "multiway") return initMultiway(views.multiway);
   if (name === "pfsolver") return initPreflopSolver(views.pfsolver, { onOpenSolver: openSolver, onOpenMultiway: openMultiway, onDrill: drill });
+  if (name === "depths") return initDepths(views.depths, { onOpenStudy: (spot, flop) => openStudy(spot, flop) });
   if (name === "reports") return initReports(views.reports, { onOpenStudy: openStudy });
   if (name === "simplify") return initSimplify(views.simplify, { onOpenStudy: openStudy });
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
