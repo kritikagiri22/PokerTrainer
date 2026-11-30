@@ -561,4 +561,36 @@ mod tests {
         // All-in is the 45bb left behind.
         assert_eq!(facing["actions"][kind(&facing, "allin")]["add_bb"], 45.0);
     }
+
+    /// A turn spot from the ranges a flop line leaves, combo by combo with weights, as the Study
+    /// tab sends them to pt-server: the weights are kept, and combos with a board card are out.
+    #[test]
+    fn turn_spot_from_weighted_combos() {
+        let spot = Spot {
+            id: String::new(),
+            pot_bb: 12.0,
+            stack_bb: 44.0,
+            ranges: Ranges { oop: "AsAh:0.25,KsKh,KdKc:0.5,Qs7s:0.75,QcJc".into(), ip: "QhQd,JsJh:0.4,9c8c,7d6d:0.3".into() },
+            bets: Bets { flop: street("50%"), turn: street("66%"), river: street("75%") },
+            rake: Rake::default(),
+        };
+        let (mut game, pot) = build_game(&spot, "Qc7d2h5s").unwrap();
+        game.allocate_memory(false);
+        solve(&mut game, 50, 0.0, false);
+        game.cache_normalized_weights();
+        let combos = holes_to_strings(game.private_cards(0)).unwrap();
+        let weights = game.initial_weights(0);
+        let weight = |c: &str| combos.iter().position(|x| x == c).map(|i| weights[i]);
+        assert_eq!(weight("AsAh"), Some(0.25));
+        assert_eq!(weight("KsKh"), Some(1.0));
+        assert_eq!(weight("KdKc"), Some(0.5));
+        assert_eq!(weight("Qs7s"), Some(0.75));
+        // QcJc and 7d6d hold a board card.
+        assert_eq!(combos.len(), 4);
+        let ip = holes_to_strings(game.private_cards(1)).unwrap();
+        assert_eq!(ip, vec!["9c8c", "JsJh", "QhQd"].iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let node = decision_node_json(&mut game, pot);
+        assert_eq!(node["pot_bb"], 12.0);
+        assert_eq!(node["actions"][1]["add_bb"], 7.9); // 66% of 12bb, in 1/20 bb chips
+    }
 }

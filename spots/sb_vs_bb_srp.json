@@ -1,0 +1,39 @@
+{
+  "id": "sb_vs_bb_srp",
+  "name": "SB vs BB, single-raised pot",
+  "description": "SB raises to 3bb, BB calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "SB",
+  "ip": "BB",
+  "aggressor": "SB",
+  "pot_type": "srp",
+  "line": "SB raises to 3bb, BB calls",
+  "chart": "100bb, no rake",
+  "share": 0.20545,
+  "pot_bb": 6.0,
+  "stack_bb": 97.0,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s,K5s,K4s,K3s,K2s,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s:0.977,AJo,KJo,QJo,JJ,JTs,J9s,J8s,J7s,J6s,J5s,ATo,KTo,QTo,JTo,TT,T9s,T8s,T7s,T6s,A9o,K9o,Q9o,J9o,T9o,99,98s,97s,96s,A8o,K8o,88,87s,86s,A7o,K7o:0.994,77,76s,75s:0.237,A6o,66,65s,A5o,55,A4o,44,A3o:0.999,33,22",
+    "ip": "A9s,A8s,A7s,A6s:0.999,KJs:0.161,KTs:0.011,K9s:0.999,K8s,K7s,K6s:0.997,K5s:0.044,K4s:0.092,K3s:0.997,K2s,KQo:0.833,QJs,QTs,Q9s,Q8s,Q7s,Q6s,Q5s,Q4s,Q3s,Q2s,KJo,QJo,JTs,J9s,J8s,J7s,J6s,J5s,J4s,J3s,J2s,ATo:0.609,KTo,QTo,JTo:0.999,T9s,T8s,T7s,T6s,T5s,T4s,T3s,T2s,A9o,K9o,Q9o,J9o:0.998,T9o,98s,97s,96s,95s,94s,93s,92s,A8o,K8o,Q8o,J8o:0.325,T8o:0.96,98o,87s,86s,85s,84s,83s,82s,A7o,K7o,Q7o:0.999,T7o:0.576,97o,87o,76s,75s,74s,73s,72s,A6o,K6o,Q6o:0.999,96o:0.977,86o,76o,65s,64s,63s,62s,A5o,K5o,Q5o:0.206,75o,65o,55:0.613,54s,53s,52s,A4o:0.956,K4o:0.991,54o,44,43s,42s,A3o:0.009,K3o:0.592,33,32s,K2o:0.019,22"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

@@ -494,9 +494,11 @@ function renderFlop(root) {
   if (canSolve) {
     detail.querySelector("#pf-open").onclick = () => {
       const [oop, ip] = players;
+      const raiser = line.filter((s) => s.kind === "raise" || s.kind === "allin").pop()?.seat;
       state.onOpenSolver({
         oop: SEATS[oop],
         ip: SEATS[ip],
+        aggressor: raiser === undefined ? null : SEATS[raiser],
         ranges: { oop: rangeString(reach[oop]), ip: rangeString(reach[ip]) },
         pot_bb: Math.round(node.pot * 100) / 100,
         stack_bb: Math.round(stack * 100) / 100,

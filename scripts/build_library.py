@@ -1,141 +1,318 @@
 #!/usr/bin/env python3
-"""Batch-solve spots x flops into web/data/ and refresh web/data/index.json.
+"""Builds the solution library: batch-solves spots x flops into web/data/library/.
 
-Examples:
-  python3 scripts/build_library.py                      # every spot, flops/starter.txt
-  python3 scripts/build_library.py --spots btn_vs_bb_srp --flops flops/starter.txt
-  python3 scripts/build_library.py --index-only         # just rebuild index.json
+    python3 scripts/build_library.py                     # solve what's worth the most next, until stopped
+    python3 scripts/build_library.py --hours 8           # stop starting new solves after 8 hours
+    python3 scripts/build_library.py --solves 200        # the next 200 solves, then stop
+    python3 scripts/build_library.py --flops 50          # only the first 50 flops of flops/library.txt
+    python3 scripts/build_library.py --spots btn_vs_bb_srp sb_vs_bb_srp
+    python3 scripts/build_library.py --status            # what's solved, per spot
+    python3 scripts/build_library.py --index-only        # rewrite the index and the reports
+    python3 scripts/build_library.py --repack            # pack the kept solves again (format change)
 
-Already-solved flops are skipped, so you can stop it and start it again at any time.
+Spots are spots/*.json (scripts/make_spots.py writes them from the preflop chart, with how often
+each comes up). Flops come in the order of flops/library.txt (scripts/flops.py), where each flop
+is the one that brings the rest closest to a solved flop, so every spot always has a good spread
+of textures solved, however far the library has got.
+
+What to solve next: every spot first gets --min-flops flops, one flop each in turn (most common
+spots first). After that, the next solve is the one worth the most per second: the spot's share of the flops you see,
+times how much its next flop improves its spread of textures (the gain column of
+flops/library.txt), divided by how long that spot takes to solve. So the spots you play most get
+the most flops, and an overnight run on a few cores leaves a library that's good where it counts.
+Stop it at any time: what's solved stays, and the next run picks up where it left off.
+
+Each solve is written by pt-solver as JSON to solver/cache/library/ (kept for re-packing; not in
+git) and packed into web/data/library/<spot>/<flop>.bin (scripts/libformat.py), which the web app
+reads. web/data/library/index.json lists the spots and their solved flops, and
+web/data/library/<spot>/reports.json has the strategy summaries the Reports tab compares.
 """
+
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import flops as flopmod  # noqa: E402
+import libformat  # noqa: E402
+
 SPOTS_DIR = ROOT / "spots"
-DATA_DIR = ROOT / "web" / "data"
+LIBRARY = ROOT / "web" / "data" / "library"
+MASTERS = ROOT / "solver" / "cache" / "library"
 SOLVER = ROOT / "solver" / "target" / "release" / "pt-solver"
+ORDER = ROOT / "flops" / "library.txt"
+
+# Seconds per GB of the tree (postflop-solver's compressed memory) to reach 0.5% of the pot on
+# 4 cores, measured on the bundled spots; only used until a spot's first solve is timed.
+SECONDS_PER_GB = 55.0
 
 
-def read_flops(path):
-    flops = []
-    for line in Path(path).read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
+def read_order(path=ORDER):
+    out = []
+    for line in open(path):
+        line = line.split("#", 1)[0].split()
         if line:
-            flops.append(line)
-    return flops
+            out.append((line[0], int(line[1]), float(line[2])))
+    return out
 
 
-def load_spots(ids):
-    spots = {}
+def load_spots(ids=None):
+    spots = []
     for f in sorted(SPOTS_DIR.glob("*.json")):
         spot = json.loads(f.read_text())
-        if not ids or spot["id"] in ids:
-            spots[spot["id"]] = (f, spot)
-    missing = set(ids or []) - set(spots)
-    if missing:
-        sys.exit(f"unknown spot(s): {', '.join(sorted(missing))}")
-    return spots
+        spot["_path"] = f
+        spots.append(spot)
+    if ids:
+        missing = set(ids) - {s["id"] for s in spots}
+        if missing:
+            sys.exit(f"unknown spot(s): {', '.join(sorted(missing))}")
+        spots = [s for s in spots if s["id"] in ids]
+    return sorted(spots, key=lambda s: -s.get("share", 0))
 
 
-REPORT_NODES = {"": "oop_first", "Check": "ip_vs_check"}
+def packed_path(spot_id, flop):
+    return LIBRARY / spot_id / f"{flop}.bin"
 
 
-def summarize(sol):
-    """Range-wide action frequencies at the first decisions, for the Reports view."""
-    report = {}
+def master_path(spot_id, flop):
+    return MASTERS / spot_id / f"{flop}.json"
+
+
+def solved_flops(spot_id):
+    d = LIBRARY / spot_id
+    return {p.stem for p in d.glob("*.bin")} if d.is_dir() else set()
+
+
+# Report decisions: every flop decision up to two actions deep.
+def report_of(sol):
+    out = {}
     for node in sol["nodes"]:
-        key = REPORT_NODES.get(" / ".join(node["path"]))
-        if key is None:
+        if len(node["path"]) > 2:
             continue
-        n = len(node["actions"])
-        freq = [0.0] * n
+        k = len(node["actions"])
+        freq = [0.0] * k
         total = 0.0
         for row in node["hands"]:
             if not row:
                 continue
-            reach = row[0]
-            total += reach
-            for a in range(n):
-                freq[a] += row[1 + a] * reach
-        report[key] = {
+            total += row[0]
+            for a in range(k):
+                freq[a] += row[1 + a] * row[0]
+        out[" / ".join(node["path"])] = {
+            "player": node["player"],
             "actions": node["actions"],
             "freq": [round(f / total, 4) if total else 0 for f in freq],
             "equity": node.get("equity"),
             "ev_bb": node.get("ev_bb"),
         }
-    return report
+    return out
 
 
-def write_index():
-    spots = []
-    for f in sorted(SPOTS_DIR.glob("*.json")):
-        spot = json.loads(f.read_text())
-        solved_dir = DATA_DIR / spot["id"]
-        flops = []
-        if solved_dir.is_dir():
-            for sol in sorted(solved_dir.glob("*.json")):
-                meta = json.loads(sol.read_text())
-                flops.append({
-                    "flop": meta["flop"],
-                    "exploitability_pct": meta["exploitability_pct"],
-                    "report": summarize(meta),
-                })
-        spots.append({
-            "id": spot["id"],
-            "name": spot["name"],
-            "description": spot.get("description", ""),
-            "oop": spot["oop"],
-            "ip": spot["ip"],
-            "pot_bb": spot["pot_bb"],
-            "stack_bb": spot["stack_bb"],
-            "ranges": spot["ranges"],
-            "bets": spot["bets"],
-            "rake": spot.get("rake", {"rate": 0, "cap_bb": 0}),
-            "flops": flops,
-        })
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "index.json").write_text(json.dumps({"spots": spots}, indent=1) + "\n")
-    total = sum(len(s["flops"]) for s in spots)
-    print(f"index.json: {len(spots)} spots, {total} solved flops")
+PUBLIC = ("id", "name", "description", "oop", "ip", "aggressor", "pot_type", "line", "chart", "share",
+          "pot_bb", "stack_bb", "ranges", "bets", "rake")
+
+
+def write_index(spots=None, quiet=False):
+    """Rewrites index.json and every spot's reports.json from the packed files. Reports already
+    in a spot's reports.json are kept unless their file changed since."""
+    spots = spots or load_spots()
+    order = read_order()
+    rank = {f: i for i, (f, _, _) in enumerate(order)}
+    entries = []
+    for spot in spots:
+        sid = spot["id"]
+        files = sorted(solved_flops(sid), key=lambda f: rank.get(f, 1e9))
+        path = LIBRARY / sid / "reports.json"
+        try:
+            old = json.loads(path.read_text())["flops"]
+        except (OSError, ValueError, KeyError):
+            old = {}
+        flops, reports = [], {}
+        for flop in files:
+            mtime = round(packed_path(sid, flop).stat().st_mtime)
+            prev = old.get(flop)
+            if prev and prev.get("mtime") == mtime:
+                reports[flop] = prev
+            else:
+                sol = libformat.unpack(packed_path(sid, flop).read_bytes())
+                reports[flop] = {"mtime": mtime, "exploitability_pct": sol["exploitability_pct"],
+                                 "solve_seconds": sol.get("solve_seconds"), "nodes": report_of(sol)}
+            flops.append({"flop": flop, "exploitability_pct": reports[flop]["exploitability_pct"]})
+        if files:
+            path.write_text(json.dumps({"spot": sid, "flops": reports}, separators=(",", ":")) + "\n")
+        entry = {k: spot[k] for k in PUBLIC if k in spot}
+        entry.setdefault("rake", {"rate": 0, "cap_bb": 0})
+        entry["flops"] = flops
+        entries.append(entry)
+    LIBRARY.mkdir(parents=True, exist_ok=True)
+    index = {
+        "format": 1,
+        "about": "Written by scripts/build_library.py. flops lists every flop that differs up to suits, "
+                 "in solving order, with how many of the 22,100 flops it stands for.",
+        "spots": entries,
+        "flops": [[f, c] for f, c, _ in order],
+    }
+    (LIBRARY / "index.json").write_text(json.dumps(index, separators=(",", ":")) + "\n")
+    if not quiet:
+        total = sum(len(e["flops"]) for e in entries)
+        print(f"index.json: {len(entries)} spots, {total} solved flops", flush=True)
+
+
+def estimate_seconds(spot, flop):
+    """A first guess at a solve's time, from its tree's memory."""
+    try:
+        out = subprocess.run([str(SOLVER), "--spot", str(spot["_path"]), "--flop", flop, "--count"],
+                             capture_output=True, text=True, check=True).stdout
+        return max(5.0, json.loads(out)["memory_gb"] * SECONDS_PER_GB)
+    except (subprocess.CalledProcessError, ValueError, KeyError):
+        return 120.0
+
+
+def spot_seconds(spot, order):
+    """Average solve time of a spot so far, from its packed files, or the estimate."""
+    times = []
+    for flop in solved_flops(spot["id"]):
+        try:
+            t = libformat.read_header(packed_path(spot["id"], flop).read_bytes()).get("solve_seconds")
+        except (OSError, ValueError):
+            t = None
+        if t:
+            times.append(t)
+    if times:
+        return sum(times) / len(times)
+    return estimate_seconds(spot, order[0][0])
+
+
+def solve(spot, flop, args):
+    master = master_path(spot["id"], flop)
+    if not master.exists() or args.force:
+        cmd = [str(SOLVER), "--spot", str(spot["_path"]), "--flop", flop, "--out", str(master),
+               "--iters", str(args.iters), "--accuracy", str(args.accuracy), "--turns"]
+        if args.threads:
+            cmd += ["--threads", str(args.threads)]
+        if subprocess.run(cmd).returncode != 0:
+            return False
+    write_packed(spot["id"], flop, json.loads(master.read_text()))
+    return True
+
+
+def write_packed(spot_id, flop, sol):
+    out = packed_path(spot_id, flop)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_bytes(libformat.pack(sol, spot_id))
+    os.replace(tmp, out)
+
+
+def repack(spots):
+    """Packs every kept solve again, e.g. after a change to scripts/libformat.py."""
+    n = 0
+    for spot in spots:
+        for master in sorted((MASTERS / spot["id"]).glob("*.json")):
+            write_packed(spot["id"], master.stem, json.loads(master.read_text()))
+            n += 1
+    print(f"repacked {n} solves", flush=True)
+
+
+def status(spots, order):
+    rank = {f: i for i, (f, _, _) in enumerate(order)}
+    total = 0
+    print(f"{'spot':18} {'share':>6} {'flops':>6}  first unsolved")
+    for s in spots:
+        have = solved_flops(s["id"])
+        total += len(have)
+        nxt = next((i for i, (f, _, _) in enumerate(order) if f not in have), None)
+        print(f"{s['id']:18} {s.get('share', 0) * 100:5.1f}% {len(have):6}  {'' if nxt is None else f'#{nxt + 1} {order[nxt][0]}'}")
+    print(f"{total} solves")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--spots", nargs="*", help="spot ids (default: all in spots/)")
-    ap.add_argument("--flops", default=str(ROOT / "flops" / "starter.txt"))
-    ap.add_argument("--iters", type=int, default=200)
-    ap.add_argument("--accuracy", type=float, default=1.0, help="target exploitability, %% of pot")
+    ap.add_argument("--spots", nargs="*", help="spot ids (default: every spot in spots/)")
+    ap.add_argument("--flops", type=int, help="only the first N flops of flops/library.txt")
+    ap.add_argument("--min-flops", type=int, default=12, help="flops every spot gets before the rest (default 12)")
+    ap.add_argument("--hours", type=float, help="stop starting solves after this many hours")
+    ap.add_argument("--solves", type=int, help="stop after this many solves")
+    ap.add_argument("--iters", type=int, default=400)
+    ap.add_argument("--accuracy", type=float, default=0.5, help="target exploitability, %% of pot (default 0.5)")
     ap.add_argument("--threads", type=int)
-    ap.add_argument("--force", action="store_true", help="re-solve flops that already exist")
+    ap.add_argument("--force", action="store_true", help="re-solve flops that are already solved")
+    ap.add_argument("--status", action="store_true")
     ap.add_argument("--index-only", action="store_true")
+    ap.add_argument("--repack", action="store_true", help=f"pack every solve kept in {MASTERS.relative_to(ROOT)} again, then rewrite the index")
     args = ap.parse_args()
 
-    if not args.index_only:
-        if not SOLVER.exists():
-            sys.exit("solver not built: run `cargo build --release` in solver/")
-        flops = read_flops(args.flops)
-        spots = load_spots(args.spots)
-        jobs = [(sid, path, flop) for sid, (path, _) in spots.items() for flop in flops]
-        for i, (sid, path, flop) in enumerate(jobs, 1):
-            out = DATA_DIR / sid / f"{flop}.json"
-            if out.exists() and not args.force:
+    spots = load_spots(args.spots)
+    order = read_order()
+    if args.flops:
+        order = order[:args.flops]
+    if args.status:
+        status(spots, order)
+        return
+    if args.repack:
+        repack(spots)
+        write_index()
+        return
+    if args.index_only:
+        write_index()
+        return
+    if not SOLVER.exists():
+        sys.exit("solver not built: run `cargo build --release` in solver/")
+
+    seconds = {}
+    done = {s["id"]: (set() if args.force else solved_flops(s["id"])) for s in spots}
+    started = time.time()
+    count = 0
+    while True:
+        if args.hours and time.time() - started > args.hours * 3600:
+            print("time's up", flush=True)
+            break
+        if args.solves and count >= args.solves:
+            print(f"{count} solves done", flush=True)
+            break
+        best = None
+        for s in spots:
+            nxt = next((i for i, (f, _, _) in enumerate(order) if f not in done[s["id"]]), None)
+            if nxt is None:
                 continue
-            print(f"[{i}/{len(jobs)}] {sid} {flop}", flush=True)
-            cmd = [str(SOLVER), "--spot", str(path), "--flop", flop, "--out", str(out),
-                   "--iters", str(args.iters), "--accuracy", str(args.accuracy)]
-            if args.threads:
-                cmd += ["--threads", str(args.threads)]
-            t0 = time.time()
-            if subprocess.run(cmd).returncode != 0:
-                print(f"  failed: {sid} {flop}", file=sys.stderr)
-                continue
-            print(f"  done in {time.time() - t0:.0f}s", flush=True)
-            write_index()
+            if s["id"] not in seconds:
+                seconds[s["id"]] = spot_seconds(s, order)
+            # Every spot gets its first flops before value decides: round by round, common spots first.
+            n = len(done[s["id"]])
+            if n < args.min_flops:
+                value = (1, -n, s.get("share", 0))
+            else:
+                value = (0, 0, s.get("share", 0) * order[nxt][2] / seconds[s["id"]])
+            if best is None or value > best[0]:
+                best = (value, s, nxt)
+        if best is None:
+            print("everything asked for is solved", flush=True)
+            break
+        _, spot, i = best
+        flop = order[i][0]
+        print(f"[{time.strftime('%H:%M:%S')}] {spot['id']} {flop} (flop #{i + 1}, {len(done[spot['id']]) + 1} for this spot)", flush=True)
+        t0 = time.time()
+        try:
+            ok = solve(spot, flop, args)
+        except Exception as e:  # a bad solve mustn't stop an overnight run
+            print(f"  {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            ok = False
+        if not ok:
+            print(f"  failed: {spot['id']} {flop}", file=sys.stderr, flush=True)
+            done[spot["id"]].add(flop)  # don't retry it in this run
+            continue
+        done[spot["id"]].add(flop)
+        count += 1
+        took = time.time() - t0
+        n = len(solved_flops(spot["id"]))
+        seconds[spot["id"]] = (seconds[spot["id"]] * (n - 1) + took) / n if n > 1 else took
+        if count % 5 == 0:
+            write_index(quiet=True)
     write_index()
 
 

@@ -1,0 +1,39 @@
+{
+  "id": "co_vs_btn_srp",
+  "name": "CO vs BTN, single-raised pot",
+  "description": "CO raises to 2.5bb, BTN calls. 100bb deep, no rake. Ranges from the 100bb, no rake preflop chart.",
+  "oop": "CO",
+  "ip": "BTN",
+  "aggressor": "CO",
+  "pot_type": "srp",
+  "line": "CO raises to 2.5bb, BTN calls",
+  "chart": "100bb, no rake",
+  "share": 0.01441,
+  "pot_bb": 6.5,
+  "stack_bb": 97.5,
+  "ranges": {
+    "oop": "AA,AKs,AQs,AJs,ATs,A9s,A8s,A7s,A6s,A5s,A4s,A3s,A2s,AKo,KK,KQs,KJs,KTs,K9s,K8s,K7s,K6s:0.999,K5s:0.994,K4s:0.002,AQo,KQo,QQ,QJs,QTs,Q9s,Q8s:0.999,Q7s:0.368,Q6s:0.001,AJo,KJo,QJo,JJ,JTs,J9s,J8s:0.997,ATo,KTo,QTo:0.999,JTo:0.667,TT,T9s,T8s:0.997,A9o,K9o:0.001,99,98s:0.703,A8o,88,A7o:0.999,77,A6o:0.005,66,A5o:0.156,55,44,33:0.623",
+    "ip": "AJs:0.269,ATs:0.999,A9s:0.999,A8s:0.708,KQs:0.637,KJs:0.056,K9s:0.005,KQo:0.121,QJs:0.998,AJo:0.598,ATo:0.07,T9s:0.001,99:0.998,88:0.348,77:0.001,66:0.234,55,44,33,22:0.599"
+  },
+  "bets": {
+    "flop": {
+      "oop": "33%, 75%",
+      "ip": "33%, 75%",
+      "raise": "3x"
+    },
+    "turn": {
+      "oop": "66%",
+      "ip": "66%",
+      "raise": ""
+    },
+    "river": {
+      "oop": "75%",
+      "ip": "75%",
+      "raise": ""
+    }
+  },
+  "rake": {
+    "rate": 0.0,
+    "cap_bb": 0.0
+  }
+}

@@ -19,7 +19,10 @@
 
 import { cardsHtml, handClass, expandClass, splitCards } from "./cards.js";
 import { renderGrid } from "./grid.js";
-import { loadIndex, loadSolution, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies } from "./data.js";
+import { loadIndex, loadSolution, hasFlop, nodeHands, actionText, actionColor, actionLabel, classSummary, rangeFrequencies } from "./data.js";
+import { flopShares, shuffleSuits } from "./flops.js";
+import { spotGroups, shortName, shareText } from "./spotlist.js";
+import { turnSpot, solveSubgame, subgameNode } from "./subgame.js";
 import { renderNodeView, modeTabsHtml, wireModeTabs } from "./nodeview.js";
 import * as pf from "./pfpack.js";
 import { showdown } from "./handeval.js";
@@ -49,7 +52,7 @@ const settings = {
   mode: "new", // or "review"
   mix: true, // mix due reviews into new hands
   preflop: { pack: null, cats: PF_CATS.map(([id]) => id), seat: "any", hands: "close", line: null },
-  flops: { spots: null, seat: "both", depth: "first" },
+  flops: { spots: null, seat: "both", depth: "first", streets: "flop" },
   // opponent: "gto", "exploit" (the solve with locks, whatever it locks) or a player type's id.
   live: { seat: "both", streets: [...STREETS], opponent: "gto", only: null },
   // streets: "both", "pre" or "post"; deal: "mix" (yours and others in the spot) or "mine".
@@ -506,24 +509,34 @@ function renderFlopSettings(el) {
   }
   const chosen = new Set(s.spots || spots.map((x) => x.id));
   el.innerHTML = `
-    <fieldset id="dr-spots"><legend>Spots</legend>
-      ${spots.map((x) => `<label class="check"><input type="checkbox" value="${x.id}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("")}
+    <fieldset id="dr-spots"><legend>Spots <small>(as often as they come up)</small></legend>
+      ${spotGroups(spots).map(([label, list]) => `<div class="dr-group"><b>${label}</b>
+        ${list.map((x) => `<label class="check"><input type="checkbox" value="${x.id}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(shortName(x))}${x.share ? ` <small>${shareText(x.share)}</small>` : ""}</label>`).join("")}</div>`).join("")}
     </fieldset>
     <label>Your seat <select id="dr-fseat">
       <option value="both">Either player</option><option value="oop">Out of position</option><option value="ip">In position</option>
     </select></label>
-    <label>Decisions <select id="dr-depth">
-      <option value="first">First decision on the flop</option>
-      <option value="facing">Facing a bet or raise</option>
-      <option value="all">Any flop decision</option>
+    <label>Street <select id="dr-streets">
+      <option value="flop">Flop</option>
+      <option value="turn">Turn</option>
+      <option value="river">River</option>
+      <option value="all">Any street</option>
     </select></label>
-    <p class="hint">${spots.reduce((n, x) => n + x.flops.length, 0)} solved flops. Turn and river decisions are in Your solve.</p>`;
+    <label>Decisions <select id="dr-depth">
+      <option value="first">First decision on the street</option>
+      <option value="facing">Facing a bet or raise</option>
+      <option value="all">Any decision</option>
+    </select></label>
+    <p class="hint">${spots.reduce((n, x) => n + x.flops.length, 0)} solved flops. Spots come up as often as they do at the table, and
+      each flop as often as the flops it stands for, in random suits. ${s.streets === "flop"
+        ? "Turn and river decisions come from the same flops: the solver server plays the line to the turn and solves the rest in well under a second."
+        : "The turn and river need the solver server: it solves the rest of the hand from the ranges the flop line leaves, in well under a second, on the turn card dealt."}</p>`;
   el.querySelector("#dr-spots").onchange = () => {
     s.spots = [...el.querySelectorAll("#dr-spots input:checked")].map((x) => x.value);
     saveSettings();
     deal();
   };
-  for (const [id, key] of [["#dr-fseat", "seat"], ["#dr-depth", "depth"]]) {
+  for (const [id, key] of [["#dr-fseat", "seat"], ["#dr-depth", "depth"], ["#dr-streets", "streets"]]) {
     const sel = el.querySelector(id);
     sel.value = s[key];
     sel.onchange = () => {
@@ -1019,10 +1032,29 @@ function seatStrip(spot) {
 // ---- Flops (the solved library) ------------------------------------------------------------
 
 function flopNodeMatches(node, s) {
+  if (node.actions.length < 2) return false; // e.g. the preflop caller checking to the raiser: no choice
   if (s.seat !== "both" && node.player !== s.seat) return false;
   if (s.depth === "first") return node.path.length === 0 || (node.path.length === 1 && node.path[0] === "Check");
   if (s.depth === "facing") return node.to_call_bb > 0;
   return true;
+}
+
+/** Whether a turn or river decision fits the filters; `steps` lead to it, from the flop. */
+function laterNodeMatches(node, s, steps) {
+  if (node.actions.length < 2) return false;
+  if (s.seat !== "both" && node.player !== s.seat) return false;
+  if (s.depth === "facing") return node.to_call_bb > 0;
+  if (s.depth === "first") {
+    const since = steps.slice(steps.findLastIndex((st) => st.type === "card") + 1);
+    return node.to_call_bb === 0 && since.every((st) => st.action?.type === "check");
+  }
+  return true;
+}
+
+/** Which street to deal: the one picked, or for "Any street" about as often as each comes up. */
+function streetToDeal(s) {
+  if (s.streets !== "all") return s.streets || "flop";
+  return pickWeighted([["flop", 0.5], ["turn", 0.3], ["river", 0.2]], (x) => x[1])[0];
 }
 
 async function dealFlop() {
@@ -1032,9 +1064,19 @@ async function dealFlop() {
   if (!spots.length) return { message: ui.index.spots.length ? "Pick at least one spot." : "No solved flops yet. Run scripts/build_library.py." };
   // A few attempts in case a flop has no node matching the filters.
   for (let attempt = 0; attempt < 20; attempt++) {
-    const spot = pick(spots);
-    const flop = pick(spot.flops).flop;
+    // Spots as often as they come up, and each solved flop as often as the flops closest to it,
+    // in random suits: what you'd see at the table, as near as the library gets.
+    const spot = spots.some((x) => x.share) ? pickWeighted(spots, (x) => x.share || 0) : pick(spots);
+    const shares = flopWeights(spot);
+    const flop = shuffleSuits(pickWeighted(spot.flops, (f) => shares.get(f.flop) || 0).flop);
     const sol = await loadSolution(spot.id, flop);
+    const street = streetToDeal(s);
+    if (street !== "flop") {
+      const q = await dealLater(spot, flop, sol, street, s);
+      if (q?.message) return q;
+      if (q) return q;
+      continue;
+    }
     // Weight nodes by how much of the range gets there, so common spots come up more.
     const nodes = sol.nodes
       .filter((n) => flopNodeMatches(n, s))
@@ -1046,6 +1088,14 @@ async function dealFlop() {
     return flopQuestion(spot, flop, sol, node, hand, false);
   }
   return { message: "No solved decisions match these settings yet." };
+}
+
+/** How much of all flops each solved flop of a spot stands for, worked out once per spot. */
+const flopWeightCache = new Map();
+function flopWeights(spot) {
+  const key = `${spot.id}|${spot.flops.length}`;
+  if (!flopWeightCache.has(key)) flopWeightCache.set(key, flopShares(spot.flops.map((f) => f.flop), ui.index.flops || []));
+  return flopWeightCache.get(key);
 }
 
 /** The actions on the way to a library node, as steps for the hand log. */
@@ -1071,6 +1121,116 @@ function flopQuestion(spot, flop, sol, node, hand, review) {
     pot: node.pot_bb, toCall: node.to_call_bb, combo: hand.combo, board: flop,
     key: { id: `flops|${spot.id}|${flop}|${node.path.join("/")}|${hand.combo}`, src: "flops", spot: spot.id, flop, path: node.path, combo: hand.combo },
   };
+}
+
+/**
+ * A turn or river decision from a library flop: a flop line that goes to the turn (as often as
+ * the ranges take it), a turn card, and the rest of the hand solved on pt-server from the ranges
+ * the line leaves. The line on the turn (and the river card) is played the way the solve plays
+ * the ranges, and one of the decisions on `street` that fits the filters is dealt.
+ */
+async function dealLater(spot, flop, sol, street, s) {
+  const lines = [];
+  for (const node of sol.nodes) {
+    if (!node.turns) continue;
+    const hands = nodeHands(node);
+    node.turns.forEach((report, a) => {
+      if (!report?.cards?.length) return;
+      const w = hands.reduce((t, h) => t + h.reach * h.strat[a], 0);
+      if (w > 0) lines.push({ node, a, report, w });
+    });
+  }
+  if (!lines.length) return null;
+  const line = pickWeighted(lines, (x) => x.w);
+  const card = pick(line.report.cards).card;
+  const sub = { spot: turnSpot(spot, sol, line.node, line.a, line.report), board: flop + card, key: null };
+  let node;
+  try {
+    const res = await solveSubgame(sub.spot, sub.board);
+    sub.key = res.key;
+    node = await subgameNode(sub, []);
+  } catch (e) {
+    return { message: e.message === "no-server"
+      ? "Turn and river decisions need the solver server: start pt-server (see Run it in the README), or pick Flop."
+      : `Couldn't solve the turn: ${e.message}` };
+  }
+  const steps = [...flopSteps(sol, line.node), { type: "act", player: line.node.player, action: line.node.actions[line.a] }, { type: "card", street: "turn", card }];
+  const history = [];
+  const found = [];
+  for (let guard = 0; guard < 16 && node && node.type !== "terminal"; guard++) {
+    if (node.type === "chance") {
+      if (street === "turn") break;
+      const river = pick(node.cards.filter((c) => c.card !== undefined));
+      if (!river) break;
+      history.push(river.card);
+      steps.push({ type: "card", street: "river", card: river.name });
+    } else {
+      const onRiver = splitCards(node.board).length === 5;
+      const hands = nodeHands(node);
+      if ((onRiver ? "river" : "turn") === street && laterNodeMatches(node, s, steps) && hands.length) found.push({ node, history: history.slice(), steps: steps.slice(), hands });
+      if (onRiver && street === "turn") break;
+      const { freq } = rangeFrequencies(hands, node.actions.length);
+      const i = sampleIndex(freq);
+      steps.push({ type: "act", player: node.player, action: node.actions[i] });
+      history.push(i);
+    }
+    node = await subgameNode(sub, history).catch(() => null);
+  }
+  if (!found.length) return null;
+  const at = pick(found);
+  const hand = pickWeighted(at.hands, (h) => h.reach);
+  return laterQuestion({ spot, flop, sol, line, card, sub, at, hand, review: false });
+}
+
+function laterQuestion({ spot, flop, line, card, sub, at, hand, review }) {
+  const { node, steps, history } = at;
+  const street = splitCards(node.board).length === 5 ? "river" : "turn";
+  return {
+    src: "flops", later: true, review, spot, flop, node, hand, steps, sub,
+    startBoard: flop,
+    studyPath: line.node.path,
+    names: { oop: spot.oop, ip: spot.ip },
+    hero: node.player,
+    title: `${spot.name} · ${street}`,
+    spotName: spot.name,
+    leak: { street, type: postflopType(node, steps) },
+    actions: node.actions.map((a) => ({ text: actionText(a), color: actionColor(a, node.actions) })),
+    freq: hand.strat, ev: hand.ev,
+    evNote: "EV is what the hand expects to win from here in bb, counting the chips already in the pot.",
+    pot: node.pot_bb, toCall: node.to_call_bb, combo: hand.combo, board: node.board,
+    key: {
+      id: `flops|${spot.id}|${flop}|${line.node.path.join("/")}|${line.a}|${card}|${history.join(",")}|${hand.combo}`,
+      src: "flops", spot: spot.id, flop, path: line.node.path, action: line.a, turn: card, history, combo: hand.combo,
+    },
+  };
+}
+
+/** A saved turn or river mistake, solved again on pt-server (null without the server). */
+async function laterMistake(m, spot) {
+  const sol = await loadSolution(m.spot, m.flop);
+  const lineNode = sol.byPath.get(m.path.join(" / "));
+  const report = lineNode?.turns?.[m.action];
+  if (!report) return null;
+  const sub = { spot: turnSpot(spot, sol, lineNode, m.action, report), board: m.flop + m.turn, key: null };
+  try {
+    sub.key = (await solveSubgame(sub.spot, sub.board)).key;
+    const node = await subgameNode(sub, m.history);
+    if (node.type !== "decision" && !node.hands) return null;
+    const hand = nodeHands(node).find((h) => h.combo === m.combo);
+    if (!hand) return null;
+    // The steps for the hand log: the flop line, the turn, and the history after it.
+    const steps = [...flopSteps(sol, lineNode), { type: "act", player: lineNode.player, action: lineNode.actions[m.action] }, { type: "card", street: "turn", card: m.turn }];
+    let walk = await subgameNode(sub, []);
+    for (let i = 0; i < m.history.length; i++) {
+      const h = m.history[i];
+      if (walk.type === "chance") steps.push({ type: "card", street: "river", card: walk.cards.find((c) => c.card === h)?.name || "" });
+      else steps.push({ type: "act", player: walk.player, action: walk.actions[h] });
+      walk = await subgameNode(sub, m.history.slice(0, i + 1));
+    }
+    return laterQuestion({ spot, flop: m.flop, sol, line: { node: lineNode, a: m.action }, card: m.turn, sub, at: { node, steps, history: m.history }, hand, review: true });
+  } catch {
+    return null;
+  }
 }
 
 /** first / checked / bet / raise: what the player to act faces on this street. */
@@ -1549,8 +1709,9 @@ async function mistakeQuestion(m) {
     return preflopQuestion(m.pack, pack, spot, m.combo, true);
   }
   if (m.src === "flops") {
-    const spot = ui.index.spots.find((s) => s.id === m.spot && s.flops.some((f) => f.flop === m.flop));
+    const spot = ui.index.spots.find((s) => s.id === m.spot && hasFlop(s, m.flop));
     if (!spot) return null;
+    if (m.turn) return laterMistake(m, spot);
     const sol = await loadSolution(m.spot, m.flop);
     const node = sol.byPath.get(m.path.join(" / "));
     const hand = node && nodeHands(node).find((h) => h.combo === m.combo);
@@ -1877,7 +2038,7 @@ async function nextLiveStep(q) {
 function openElsewhere(q) {
   const cls = handClass(q.combo);
   if (isPre(q)) ui.hooks.onOpenPreflop({ pack: q.packId, history: q.spot.history, cls });
-  else if (q.src === "flops") ui.hooks.onOpenStudy(q.spot.id, q.flop, q.node.path, cls);
+  else if (q.src === "flops") ui.hooks.onOpenStudy(q.spot.id, q.flop, q.studyPath || q.node.path, cls);
   else {
     const path = q.key.history.map((step, i) => ({ step, label: q.key.labels[i] }));
     ui.hooks.onOpenSolver({ path, solution: q.hand.solution, cls });
