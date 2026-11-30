@@ -157,7 +157,7 @@ const HOW = `How it works: every hand type gets the action the solver takes most
   hand, so it's what the simple strategy loses if the other player keeps playing the solver's strategy.
   An opponent who adjusts to it can take back more.`;
 
-// ---- One decision: the Simple tab in Study and the Postflop solver -------------------------
+// ---- One decision: the Simple tab in the Library and the Postflop solver -------------------------
 
 const cache = new WeakMap();
 
