@@ -1118,6 +1118,10 @@ table.dg-table tr.dg-total th, table.dg-table tr.dg-total td { font-weight: 700;
 .lv-tabs button, .lv-mode button { flex: 1; }
 .lv-mode { display: flex; }
 .lv-msg { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--lock-bg); font-size: 13px; }
+#lv-warn:empty { display: none; }
+#lv-warn { display: grid; gap: 6px; }
+.lv-warning { margin: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--bad); border-left-width: 4px; background: var(--panel); font-size: 13px; }
+.lv-warning button.link { margin-left: 6px; color: var(--muted); }
 .lv-btns { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
 .lv-foot { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 14px; }
 .lv-seats, .lv-tags, .lv-short { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1259,4 +1263,83 @@ table.dg-table tr.dg-total th, table.dg-table tr.dg-total td { font-weight: 700;
   .qz-review li > span:last-child { grid-column: 2; }
   #view-quiz #qz-next { position: fixed; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 25; padding: 12px 22px; font-size: 15px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); border-radius: 24px; }
+}
+
+/* Tilt */
+.tiltview, #tl-body { display: grid; gap: 16px; min-width: 0; }
+.tiltview { max-width: 1400px; }
+.tl-start { max-width: 720px; }
+.tl-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tl-list li::marker { color: var(--muted); }
+.tl-list li.worse::marker { color: var(--bad); }
+.tl-list li.better::marker { color: var(--good); }
+table.tl-table th small, table.tl-sessions th small { display: block; font-weight: 400; }
+table.tl-table td small, table.tl-sessions td small { display: block; color: var(--muted); font-size: 11px; }
+table.tl-table td:first-child { white-space: normal; min-width: 190px; }
+table.tl-table td:nth-child(n+2):nth-child(-n+4), table.tl-table th:nth-child(n+2):nth-child(-n+4),
+table.tl-table.post td:nth-child(5), table.tl-table.post th:nth-child(5),
+table.tl-sessions td:nth-child(n+2):nth-child(-n+6), table.tl-sessions th:nth-child(n+2):nth-child(-n+6) { text-align: right; font-variant-numeric: tabular-nums; }
+table.tl-table td:last-child { white-space: normal; min-width: 150px; }
+.tl-verdict { font-weight: 600; font-size: 12px; }
+.tl-verdict::before { display: inline-block; width: 1.1em; }
+.tl-verdict.worse { color: var(--bad); }
+.tl-verdict.worse::before { content: "▲"; }
+.tl-verdict.better { color: var(--good); }
+.tl-verdict.better::before { content: "▼"; }
+.tl-verdict.same, .tl-verdict.few { color: var(--muted); font-weight: 400; }
+table.tl-sessions tbody tr.tl-srow { cursor: pointer; }
+table.tl-sessions tbody tr.tl-srow:hover td { background: var(--bg); }
+table.tl-sessions tr.chosen td { background: var(--bg); box-shadow: inset 0 -1px 0 var(--accent); }
+table.tl-sessions td.pos { color: var(--good); }
+table.tl-sessions td.neg { color: var(--bad); }
+tr.tl-detail > td { background: var(--bg); white-space: normal; }
+.tl-grade { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+.tl-grade.gA { color: var(--good); border-color: var(--good); }
+.tl-grade.gC { color: var(--bad); border-color: var(--bad); }
+.tl-session { display: grid; gap: 12px; padding: 4px 2px; }
+.tl-session h4 { margin: 0 0 4px; font-size: 13px; }
+.tl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
+.tl-pots { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.tl-pots li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 5px 0; border-top: 1px solid var(--line); }
+.tl-pots li:first-child { border-top: 0; }
+.tl-pots .cards { font-size: 12px; }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.tl-legend span { display: inline-flex; align-items: center; gap: 5px; }
+i.tl-key, i.tl-mark, span.tl-mark { display: inline-block; flex: none; width: 11px; height: 11px; }
+i.tl-key.line { width: 14px; height: 2px; border-radius: 1px; background: var(--accent); }
+i.tl-key.band { background: color-mix(in srgb, var(--bad) 18%, transparent); border-radius: 2px; }
+i.tl-key.late { background: color-mix(in srgb, var(--muted) 22%, transparent); border-radius: 2px; }
+i.tl-mark.loss, span.tl-mark.loss { background: var(--bad); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+i.tl-mark.win, span.tl-mark.win { background: var(--good); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+i.tl-mark.beat, span.tl-mark.beat { background: var(--grade-3); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.pg-plot .tl-mark { stroke: var(--panel); stroke-width: 2; }
+.pg-plot .tl-mark.loss { fill: var(--bad); }
+.pg-plot .tl-mark.win { fill: var(--good); }
+.pg-plot .tl-mark.beat { fill: var(--grade-3); }
+.pg-plot .tl-band { fill: var(--bad); fill-opacity: 0.1; }
+.pg-plot .tl-late { fill: var(--muted); fill-opacity: 0.12; }
+.pg-plot .tl-usual { stroke: var(--text); stroke-opacity: 0.55; stroke-width: 1.5; }
+.pg-plot .tl-usual-label { fill: var(--text); fill-opacity: 0.7; }
+.tl-pots .tl-after { flex-basis: 100%; color: var(--muted); font-size: 12px; padding-left: 19px; }
+.tl-phone { display: none; }
+.tl-tagrow { display: grid; gap: 6px; }
+.tl-tagrow .lv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-tagrow .lv-tags button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+.tl-rules form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; align-items: end; }
+.tl-rules label { margin: 0; }
+.tl-rules label span { display: flex; align-items: center; gap: 6px; font-weight: 400; color: var(--muted); font-size: 12px; }
+.tl-rules input { width: 80px; margin: 0; }
+.tl-rules button { width: auto; justify-self: start; }
+@media (max-width: 600px) {
+  /* On a phone the session list keeps the date, hands, result and grade; the rest is in each session.
+     The stats tables move the hand count under each row's name. */
+  table.tl-sessions th:nth-child(n+4):nth-child(-n+6), table.tl-sessions td:nth-child(n+4):nth-child(-n+6) { display: none; }
+  table.tl-sessions tr.tl-detail > td { display: table-cell; }
+  table.tl-table th:nth-child(2), table.tl-table td:nth-child(2) { display: none; }
+  table.tl-table.post th:nth-child(5), table.tl-table.post td:nth-child(5) { display: none; }
+  table.tl-table td:first-child { min-width: 110px; }
+  table.tl-table td:last-child { min-width: 0; }
+  table.tl-table .tl-pfr, table.tl-table .tl-effect { display: none; }
+  table.tl-sessions td:first-child { white-space: normal; }
+  .tl-phone { display: block; }
 }

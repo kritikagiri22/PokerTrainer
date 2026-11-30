@@ -13,6 +13,7 @@ import { loadIndex, loadSolution, findFlop, nodeHands, actionText, actionColor }
 import { orderCombo } from "./flops.js";
 import { cardsHtml, cardHtml, SUIT_SYMBOL } from "./cards.js";
 import * as P from "./progress.js";
+import * as TL from "./tiltrules.js";
 
 const GRADE_CLS = ["good", "ok", "bad", "bad"];
 const POTS = [["srp", "Single raised"], ["3bp", "3-bet pot"], ["4bp", "4-bet pot"]];
@@ -54,6 +55,8 @@ export async function initLive(root, hooks = {}) {
   state.timer = setInterval(() => {
     const el = root.querySelector("#lv-clock");
     if (el && !root.hidden && state.live.active) el.textContent = clock(state.live.active);
+    const warn = root.querySelector("#lv-warn");
+    if (warn && !root.hidden && state.live.active) warn.innerHTML = warningsHtml(state.live.active);
   }, 30000);
   render();
   refreshRows();
@@ -95,6 +98,7 @@ function render() {
     root.innerHTML = startHtml();
   } else {
     root.innerHTML = `${sessionBar(s)}
+      <div id="lv-warn" role="status">${warningsHtml(s)}</div>
       <div class="tabs lv-tabs">${[["log", "Log"], ["lookup", "Look up"], ["review", `Hands${s.hands.length ? ` (${s.hands.length})` : ""}`], ["session", "Session"]]
         .map(([id, label]) => `<button data-act="tab" data-tab="${id}" class="${state.tab === id ? "active" : ""}">${label}</button>`).join("")}</div>
       ${state.message ? `<p class="lv-msg">${esc(state.message)}</p>` : ""}
@@ -134,6 +138,27 @@ function sessionBar(s) {
     <span><small>Stack</small><b>${money(s.stack, s.cur)}</b></span>
     <span><small>Result</small><b class="${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${money(net, s.cur, true)}</b></span>
   </div>`;
+}
+
+/**
+ * Your rules from the Tilt tab: past your stop-loss or your longest session, or a big pot just
+ * lost (in the last hand you logged, for 10 minutes after it), with what your hands show. Each
+ * can be hidden for the rest of the session (a big loss, for that hand).
+ */
+function warningsHtml(s) {
+  const tilt = TL.loadTilt();
+  const last = s.hands.at(-1);
+  let lastNet = null;
+  if (last?.log && Date.now() - (last.log.t || 0) < 10 * 60000) {
+    try {
+      lastNet = (L.payout(last.log).net[last.log.hero] || 0) / s.bb;
+    } catch {}
+  }
+  const quiet = s.quiet || [];
+  return TL.liveWarnings(s, { rules: tilt.rules, found: tilt.found, lastNet })
+    .map((w) => ({ ...w, key: w.id === "loss" ? `loss:${last.key}` : w.id }))
+    .filter((w) => !quiet.includes(w.key))
+    .map((w) => `<p class="lv-warning">${esc(w.text)}<button class="link" data-act="quiet" data-warn="${esc(w.key)}">Hide</button></p>`).join("");
 }
 
 // ---- Logging a hand ----------------------------------------------------------------------------
@@ -725,6 +750,12 @@ function onClick(e) {
   const d = state.live.draft;
   switch (act) {
     case "start": return startSession();
+    case "quiet": {
+      if (!s) return;
+      s.quiet = [...(s.quiet || []), b.dataset.warn];
+      save();
+      return render();
+    }
     case "tab":
       state.tab = b.dataset.tab;
       state.message = "";
