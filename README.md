@@ -160,6 +160,13 @@ Range vs range. pt-server only listens on 127.0.0.1, so the solver tabs and solv
 after the flop stay on the computer it runs on. Your hands, drill history and bankroll are kept
 in each browser, so the phone has its own.
 
+It's built to be quick on a phone: the first screen reads only Home's code, and each tab's code
+and data are read the first time you open it. The Drill and Play keep the last few solved flops
+in memory, Simplify keeps only the decisions it shows from its 60 flops, and the preflop charts
+are read once and shared by every tab that uses them (and not at all until you have hands to
+grade or open a tab that shows a chart). If a tab's code can't be read, say the phone lost its
+signal, the tab says so and tries again the next time you open it.
+
 The web app's tests run with Node 22 or later, from the repo root:
 
 ```sh

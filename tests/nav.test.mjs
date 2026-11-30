@@ -128,3 +128,27 @@ test("the home model puts it all together", () => {
   assert.match(H.greeting(new Date(2026, 10, 30, 9).getTime()), /morning/);
   assert.match(H.greeting(new Date(2026, 10, 30, 21).getTime()), /evening/);
 });
+
+test("app.js loads each tab's code when the tab first opens", () => {
+  const app = readFileSync(new URL("js/app.js", WEB), "utf8");
+  // Only nav.js is imported up front: everything else waits for its tab.
+  const imports = [...app.matchAll(/^import .* from "(.+)";$/gm)].map((m) => m[1]);
+  assert.deepEqual(imports, ["./nav.js"]);
+  for (const v of Object.keys(N.VIEWS)) assert.match(app, new RegExp(`\\b${v}: \\(\\) => import\\("\\./[a-z]+\\.js"\\)`), `${v} has no code to load`);
+});
+
+test("Home reads a running live session without the Live tab's code", async () => {
+  const store = (v) => ({ getItem: () => (v === undefined ? null : JSON.stringify(v)) });
+  const active = { t: MONDAY, bb: 2, cur: "$", venue: "Rivers", buyins: [{ t: MONDAY, amount: 200 }], hands: [] };
+  assert.deepEqual(H.loadLiveSession(store({ active, done: [] })), { active });
+  assert.deepEqual(H.loadLiveSession(store(undefined)), { active: null });
+  assert.deepEqual(H.loadLiveSession(store({ active: { bb: 0, buyins: [] } })), { active: null });
+  assert.deepEqual(H.loadLiveSession({ getItem: () => "{not json" }), { active: null });
+  assert.deepEqual(H.loadLiveSession(null), { active: null });
+  assert.equal(H.homeModel({ live: H.loadLiveSession(store({ active })), now: MONDAY }).live.venue, "Rivers");
+  // Home and the Live tab agree on whether a session is running.
+  const L = await import(new URL("js/live.js", WEB));
+  for (const d of [{ active }, { active: { bb: 0, buyins: [] } }, { active: { bb: 2 } }, { active: "x" }, {}, "x", null]) {
+    assert.equal(!!H.loadLiveSession(store(d)).active, !!L.loadLive(store(d)).active, JSON.stringify(d));
+  }
+});

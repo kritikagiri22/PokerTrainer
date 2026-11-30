@@ -308,3 +308,30 @@ test("rules by texture: one set of rules scored on every flop of the group", asy
   assert.equal(sum([...byTexture.values()]), items.length);
   for (const t of byTexture.keys()) assert.ok(S.simplifyGroup(items.filter((x) => S.textureOf(x.flop) === t), {}));
 });
+
+test("a packed decision gives back the same rows, and the same rules", async () => {
+  const index = await D.loadIndex();
+  const spot = index.spots.find((s) => s.id === "btn_vs_bb_srp");
+  let checked = 0;
+  for (const { flop } of spot.flops.slice(0, 4)) {
+    const sol = await D.loadSolution(spot.id, flop);
+    for (const node of sol.nodes) {
+      const packed = S.packDecision(node);
+      assert.equal(packed.children, undefined);
+      assert.equal(packed.turns, undefined);
+      const back = S.unpackDecision(packed);
+      assert.deepEqual(back.hands, node.hands, `${flop} ${node.key}`);
+      assert.deepEqual(back.actions, node.actions);
+      assert.deepEqual(back.combos, node.combos);
+      assert.equal(back.key, node.key);
+      assert.equal(back.pot_bb, node.pot_bb);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 20);
+  const items = await decisions("btn_vs_bb_srp", ["Check"]);
+  const again = items.map(({ flop, node }) => ({ flop, node: S.unpackDecision(S.packDecision(node)) }));
+  const a = S.simplifyGroup(items, {});
+  const b = S.simplifyGroup(again, {});
+  assert.deepEqual(b.levels.map((l) => [l.id, l.lossPct, l.lines.map((x) => x.text)]), a.levels.map((l) => [l.id, l.lossPct, l.lines.map((x) => x.text)]));
+});

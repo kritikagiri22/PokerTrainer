@@ -10,6 +10,7 @@ import { SEATS, CLASSES, COMBOS, findLine, walk, rangeString, rangeCombos as pac
 import { textureText } from "./coach.js";
 import { CATEGORIES, TEXTURES, textureOf } from "./simplify.js";
 import * as X from "./explorer.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 
 const PREFS = "pokertrainer.explorer.v1";
 const RANKS = "AKQJT98765432";
@@ -106,9 +107,8 @@ function savePrefs() {
 async function loadPack(id) {
   if (!state.packs.has(id)) {
     const meta = state.charts.find((c) => c.id === id);
-    state.packs.set(id, fetch(`data/preflop/${meta.file}`).then((r) => {
-      if (!r.ok) throw new Error(`Couldn't load the chart ${meta.name}.`);
-      return r.json();
+    state.packs.set(id, loadPackFile(meta.file).catch(() => {
+      throw new Error(`Couldn't load the chart ${meta.name}.`);
     }));
   }
   return state.packs.get(id);
@@ -126,7 +126,7 @@ export async function initExplorer(root, { onOpenSolver } = {}) {
   state.onOpenSolver = onOpenSolver || null;
   const [index, charts] = await Promise.all([
     loadIndex().catch(() => ({ spots: [] })),
-    fetch("data/preflop/index.json").then((r) => (r.ok ? r.json() : { packs: [] })).then((x) => x.packs || []).catch(() => []),
+    loadPackIndex(),
   ]);
   state.index = index;
   state.charts = charts;

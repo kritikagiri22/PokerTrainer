@@ -4,6 +4,7 @@
 import * as RB from "./rangebuilder.js";
 import * as pf from "./pfpack.js";
 import { renderGrid } from "./grid.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 
 const AMOUNTS = [1, 0.75, 0.5, 0.25];
 const VIEWS = [["solver", "The solver's range"], ["diff", "Where you differ"]];
@@ -20,7 +21,7 @@ const packCache = new Map();
 function loadPack(id) {
   if (!packCache.has(id)) {
     const meta = ui.packs.find((p) => p.id === id);
-    const p = fetch(`data/preflop/${meta.file}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${meta.file}: HTTP ${r.status}`))));
+    const p = loadPackFile(meta.file);
     packCache.set(id, p);
     p.catch(() => packCache.delete(id));
   }
@@ -31,8 +32,7 @@ export async function initRangeBuilder(root, hooks = {}) {
   ui.root = root;
   ui.hooks = hooks;
   ui.saved = RB.loadRanges();
-  const index = await fetch("data/preflop/index.json").then((r) => (r.ok ? r.json() : { packs: [] })).catch(() => ({ packs: [] }));
-  ui.packs = index.packs || [];
+  ui.packs = await loadPackIndex();
   if (!ui.packs.length) {
     root.innerHTML = `<p class="panel">No preflop charts found in <code>data/preflop/</code>.</p>`;
     return;

@@ -321,7 +321,9 @@ function showHand(el, cls, c, level, actions) {
 
 // ---- Many flops: the Simplify tab ----------------------------------------------------------
 
-const tab = { root: null, hooks: {}, index: null, spot: null, sols: [], path: null, picked: new Map(), seq: 0, groups: null };
+// flops: [{flop, decisions}], each flop's decisions packed (simplify.js packDecision) by line;
+// shown: the decision on screen, unpacked on every flop: {key, items: [{flop, node, texture}]}.
+const tab = { root: null, hooks: {}, index: null, spot: null, flops: [], shown: null, path: null, picked: new Map(), seq: 0, groups: null };
 
 // Rules by texture use a spot's first flops in the library's solving order: every texture is
 // in them, and the tab stays quick however big the library gets.
@@ -396,23 +398,43 @@ async function selectSpot(id) {
   tab.picked.clear();
   const flops = tab.spot.flops.slice(0, MAX_FLOPS);
   tab.root.querySelector("#sp-main").innerHTML = `<p class="panel hint">Loading ${flops.length} flops…</p>`;
-  tab.sols = (await Promise.all(flops.map(({ flop }) => loadSolution(tab.spot.id, flop).then((sol) => ({ flop, sol })).catch(() => null)))).filter(Boolean);
-  if (seq !== tab.seq) return;
-  if (!tab.sols.length) {
+  // Decisions that come up at least 2% of the time on average, up to three actions deep. Each
+  // flop is read a few at a time and only those decisions are kept, packed: whole flops are 1 to
+  // 2 MB each, more than a phone can spare for 60 of them.
+  const often = new Map();
+  const read = [];
+  let first = null;
+  let firstAt = Infinity;
+  const readFlop = async ({ flop }, at) => {
+    const sol = await loadSolution(tab.spot.id, flop, { keep: false }).catch(() => null);
+    if (!sol) return;
+    const decisions = new Map();
+    for (const n of sol.nodes) {
+      if (n.path.length > 3 || n.actions.length < 2) continue;
+      often.set(n.key, (often.get(n.key) || 0) + lineOdds(sol, n));
+      decisions.set(n.key, S.packDecision(n));
+    }
+    if (at < firstAt) {
+      first = sol;
+      firstAt = at;
+    }
+    read.push({ flop, at, decisions });
+  };
+  for (let i = 0; i < flops.length; i += 6) {
+    await Promise.all(flops.slice(i, i + 6).map((f, j) => readFlop(f, i + j)));
+    if (seq !== tab.seq) return;
+  }
+  tab.flops = read.sort((a, b) => a.at - b.at).map(({ flop, decisions }) => ({ flop, decisions }));
+  tab.shown = null;
+  if (!tab.flops.length || !first) {
     tab.root.querySelector("#sp-node").innerHTML = "";
     tab.root.querySelector("#sp-main").innerHTML = `<p class="panel hint">Couldn't load the solved flops for this spot.</p>`;
     return;
   }
-  // Decisions that come up at least 2% of the time on average, up to three actions deep.
-  const often = new Map();
-  for (const { sol } of tab.sols) {
-    for (const n of sol.nodes) {
-      if (n.path.length > 3 || n.actions.length < 2) continue;
-      often.set(n.key, (often.get(n.key) || 0) + lineOdds(sol, n) / tab.sols.length);
-    }
-  }
-  const first = tab.sols[0].sol;
+  for (const [k, v] of often) often.set(k, v / tab.flops.length);
   const nodes = first.nodes.filter((n) => (often.get(n.key) || 0) >= 0.02);
+  const offered = new Set(nodes.map((n) => n.key));
+  for (const { decisions } of tab.flops) for (const k of [...decisions.keys()]) if (!offered.has(k)) decisions.delete(k);
   const sel = tab.root.querySelector("#sp-node");
   sel.innerHTML = nodes.map((n) => `<option value='${esc(JSON.stringify(n.path))}'>${esc(lineName(first, n))}</option>`).join("");
   const keep = nodes.find((n) => JSON.stringify(n.path) === JSON.stringify(tab.path));
@@ -434,11 +456,16 @@ function lineOdds(sol, node) {
 
 function drawGroups() {
   const main = tab.root.querySelector("#sp-main");
-  const items = [];
-  for (const { flop, sol } of tab.sols) {
-    const node = sol.byPath.get(tab.path.join(" / "));
-    if (node) items.push({ flop, node, texture: S.textureOf(flop) });
+  const key = tab.path.join(" / ");
+  if (tab.shown?.key !== key) {
+    const items = [];
+    for (const { flop, decisions } of tab.flops) {
+      const d = decisions.get(key);
+      if (d) items.push({ flop, node: S.unpackDecision(d), texture: S.textureOf(flop) });
+    }
+    tab.shown = { key, items };
   }
+  const { items } = tab.shown;
   if (!items.length) {
     main.innerHTML = `<p class="panel hint">No solved flop has this decision.</p>`;
     return;

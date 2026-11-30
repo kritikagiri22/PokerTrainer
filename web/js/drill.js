@@ -30,6 +30,7 @@ import * as types from "./profiles.js";
 import { PF_CATS, GRADES, grade, hasSituation, leakKey as situationKey, archive } from "./progress.js";
 import { loadRows as loadHandRows, drillPool } from "./handdata.js";
 import * as R from "./review.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 import * as CV from "./coachview.js";
 import { postflopFacts, cardChange } from "./coach.js";
 
@@ -283,11 +284,11 @@ export async function initDrill(root, hooks = {}) {
   ui.hooks = hooks;
   const [index, pfIndex, pfServer] = await Promise.all([
     loadIndex().catch(() => ({ spots: [] })),
-    fetch("data/preflop/index.json").then((r) => (r.ok ? r.json() : { packs: [] })).catch(() => ({ packs: [] })),
+    loadPackIndex(),
     api("preflop/status").catch(() => null),
   ]);
   ui.index = index;
-  ui.packs = pfIndex.packs || [];
+  ui.packs = pfIndex;
   ui.pfServer = pfServer;
   loadSettings();
   if (!packOptions().some((p) => p.id === settings.preflop.pack)) settings.preflop.pack = packOptions()[0]?.id || null;
@@ -866,10 +867,10 @@ function loadPack(id) {
   const key = id === "server" ? `server:${ui.pfServer?.seconds}:${ui.pfServer?.iteration}` : id;
   if (!packCache.has(key)) {
     const meta = ui.packs.find((p) => p.id === id);
-    const url = id === "server" ? "api/preflop/solution" : `data/preflop/${meta?.file}`;
-    packCache.set(key, fetch(url)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: HTTP ${r.status}`))))
-      .then((pack) => ({ pack, spots: preflopSpots(pack) })));
+    const read = id === "server"
+      ? fetch("api/preflop/solution").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`api/preflop/solution: HTTP ${r.status}`))))
+      : loadPackFile(meta?.file);
+    packCache.set(key, read.then((pack) => ({ pack, spots: preflopSpots(pack) })));
   }
   return packCache.get(key);
 }

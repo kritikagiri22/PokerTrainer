@@ -12,6 +12,7 @@ import { rakeText, measureRake } from "./rake.js";
 import { cardsHtml, handClass } from "./cards.js";
 import * as C from "./coach.js";
 import * as CV from "./coachview.js";
+import { loadPackIndex } from "./packs.js";
 
 const PREFS = "pokertrainer.handsview.v1";
 const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"]];
@@ -83,7 +84,8 @@ export async function initHands(root, hooks = {}) {
 /** Loads the hands again (an import or analysis elsewhere may have changed them) and redraws. */
 export async function refreshHands() {
   if (!state.root) return;
-  const [rows, charts, server] = await Promise.all([D.loadRows(), D.loadCharts(), D.serverStatus().catch(() => null)]);
+  // The chart picker only needs the charts' names: reading every chart is left to grading.
+  const [rows, charts, server] = await Promise.all([D.loadRows(), loadPackIndex(), D.serverStatus().catch(() => null)]);
   state.rows = rows;
   state.charts = charts;
   state.server = server;

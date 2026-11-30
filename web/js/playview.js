@@ -11,6 +11,7 @@ import { cardsHtml } from "./cards.js";
 import { postflopFacts } from "./coach.js";
 import * as CV from "./coachview.js";
 import * as R from "./review.js";
+import { loadPackIndex, loadPackFile } from "./packs.js";
 import { recordDecision } from "./drill.js";
 
 const STORE = "pokertrainer.play.v1";
@@ -74,11 +75,11 @@ export async function initPlay(root, hooks = {}) {
   loadSettings();
   const [index, pfIndex, status] = await Promise.all([
     loadIndex().catch(() => ({ spots: [], flops: [] })),
-    fetch("data/preflop/index.json").then((r) => (r.ok ? r.json() : { packs: [] })).catch(() => ({ packs: [] })),
+    loadPackIndex(),
     fetch("api/status").then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
   ui.index = index;
-  ui.packs = pfIndex.packs || [];
+  ui.packs = pfIndex;
   ui.server = !!status;
   if (!ui.packs.some((p) => p.id === settings.pack)) settings.pack = ui.packs[0]?.id || null;
   if (settings.opponent !== "gto" && !profileById(settings.opponent)) settings.opponent = "gto";
@@ -104,8 +105,7 @@ export async function initPlay(root, hooks = {}) {
 function loadPack(id) {
   if (!ui.packCache.has(id)) {
     const meta = ui.packs.find((p) => p.id === id);
-    const url = `data/preflop/${meta?.file}`;
-    const p = fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${url}: HTTP ${r.status}`))));
+    const p = loadPackFile(meta?.file);
     ui.packCache.set(id, p);
     p.catch(() => ui.packCache.delete(id));
   }
