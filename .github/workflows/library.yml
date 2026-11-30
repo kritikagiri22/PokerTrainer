@@ -23,8 +23,11 @@ env:
 permissions:
   contents: write
 
+# Runs pushed from library-run.json each get their own group, so a new run starts on the free
+# machines while an earlier one finishes (give them different spots). The nightly build waits for
+# the one before it.
 concurrency:
-  group: library
+  group: ${{ github.event_name == 'push' && format('library-{0}', github.sha) || 'library' }}
   cancel-in-progress: false
 
 jobs:

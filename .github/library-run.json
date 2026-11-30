@@ -1,6 +1,6 @@
 {
   "about": "What .github/workflows/library.yml solves when this file changes. See scripts/plan_shards.py.",
-  "run": "Phase 4: the 139 spots at 150, 200 and 260bb (overbet trees where the stack-to-pot ratio is 20 or more), up to 25 flops each; the three SB vs BB single-raised pots go to Google Cloud",
+  "run": "Phase 4 (started while phase 3 finishes): the 139 spots at 150, 200 and 260bb (overbet trees where the stack-to-pot ratio is 20 or more), up to 25 flops each; the three SB vs BB single-raised pots go to Google Cloud",
   "spots": [
     "bb_vs_btn_3bp_150bb",
     "bb_vs_btn_3bp_200bb",
