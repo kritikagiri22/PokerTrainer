@@ -807,7 +807,9 @@ Google Cloud can add machines: `.github/workflows/gcloud-library.yml` does the s
 when `.github/gcloud-run.json` changes (the same fields, plus `machine_type` and `zone`; `jobs` is
 the number of VMs). Each VM solves its spots (`scripts/gcloud/solve_vm.sh`), copies the files to
 Cloud Storage every five minutes, so a VM Google takes back loses at most a few solves, and
-deletes itself; a last job copies the files into `library-data` and rewrites the index. It needs
+deletes itself. Once a run's VMs are gone, run the workflow by hand with `collect` set to the run
+id (`r` and the GitHub run number, such as `r46357865971`) to copy the files into `library-data` and
+rewrite the index; a job waiting on the VMs would hold one of GitHub's runners for hours. It needs
 the repository secrets `GCP_SA_KEY` (a JSON key of a service account with the roles Compute
 Instance Admin, Storage Admin and Service Account User) and `GCP_PROJECT`. Give Google Cloud and
 GitHub different spots, since a spot is only ever solved by one machine at a time. Spending is capped:

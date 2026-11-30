@@ -2,8 +2,9 @@
 # Edit .github/gcloud-run.json and push it to library-build (or run this workflow by hand) to start
 # a run. One job builds pt-solver, splits the spots across VMs (scripts/plan_shards.py) and starts
 # the VMs; each VM solves its spots (scripts/gcloud/solve_vm.sh), copies the packed files to Cloud
-# Storage as it goes and deletes itself; a last job waits for the VMs, copies their files into the
-# library-data branch and rewrites the index, the same as .github/workflows/library.yml.
+# Storage as it goes and deletes itself. Running the workflow by hand with collect set to the run id
+# then waits for the VMs, copies their files into the library-data branch and rewrites the index,
+# the same as .github/workflows/library.yml.
 #
 # Needs two repository secrets: GCP_SA_KEY, a JSON key of a service account with the roles Compute
 # Instance Admin, Storage Admin and Service Account User, and GCP_PROJECT, the project id. The VMs
@@ -90,7 +91,7 @@ jobs:
           gcloud storage cp -q "gs://$BUCKET/spent.json" spent.json 2>/dev/null || echo '{"runs": {}}' > spent.json
           python3 scripts/gcloud/budget.py "$RUN_FILE" shards.json spent.json "$RUN"
           gcloud storage cp -q spent.json "gs://$BUCKET/spent.json"
-          # Output names come first: the collect job waits for whatever VMs did start.
+          # Output names come first, so a run whose VMs only partly started still names its run id.
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
           echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
           FALLBACK=$(cfg fallback_machine_type e2-standard-8)
@@ -113,9 +114,11 @@ jobs:
             done
           done
 
+  # Run by hand (workflow_dispatch with collect = the run id, such as r46357865971) once a run's VMs
+  # are gone, rather than after the start job: a job waiting on the VMs would hold a GitHub runner for
+  # hours that the library workflow could be solving on.
   collect:
-    needs: start
-    if: always() && (needs.start.result == 'success' || github.event.inputs.collect != '')
+    if: github.event.inputs.collect != ''
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
@@ -131,7 +134,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Wait for the VMs
         run: |
-          RUN="${{ github.event.inputs.collect || needs.start.outputs.run }}"
+          RUN="${{ github.event.inputs.collect }}"
           echo "RUN=$RUN" >> "$GITHUB_ENV"
           while [ -n "$(gcloud compute instances list --project "$PROJECT" --filter "labels.library-run=$RUN" --format 'value(name)')" ]; do
             sleep 120
