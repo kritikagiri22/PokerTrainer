@@ -88,20 +88,28 @@ jobs:
           gcloud storage cp -q "gs://$BUCKET/spent.json" spent.json 2>/dev/null || echo '{"runs": {}}' > spent.json
           python3 scripts/gcloud/budget.py "$RUN_FILE" shards.json spent.json "$RUN"
           gcloud storage cp -q spent.json "gs://$BUCKET/spent.json"
+          # Output names come first: the collect job waits for whatever VMs did start.
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
+          FALLBACK=$(cfg fallback_machine_type e2-standard-8)
+          set +e
           python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
           while read -r SHARD SPOTS; do
             # A spot VM, deleted rather than stopped when Google needs it back, and at most half an
-            # hour past its budget whatever happens.
-            gcloud compute instances create "library-$RUN-$SHARD" --project "$PROJECT" --zone "$ZONE" \
-              --machine-type "$TYPE" --provisioning-model SPOT --instance-termination-action DELETE \
-              --max-run-duration "$(python3 -c "print(int(($HOURS + 0.5) * 3600))")s" \
-              --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 30GB \
-              --service-account "$SA" --scopes cloud-platform --labels "library-run=$RUN" \
-              --metadata-from-file startup-script=scripts/gcloud/solve_vm.sh \
-              --metadata "^|^run=$RUN|bucket=$BUCKET|spots=$SPOTS|hours=$HOURS|max_flops=$MAX|repo=${{ github.repository }}|ref=${{ github.ref_name }}"
+            # hour past its budget whatever happens. If the machine type is out of quota or
+            # capacity, the fallback type; if that fails too, the shard waits for the next run.
+            for T in "$TYPE" "$FALLBACK"; do
+              gcloud compute instances create "library-$RUN-$SHARD" --project "$PROJECT" --zone "$ZONE" \
+                --machine-type "$T" --provisioning-model SPOT --instance-termination-action DELETE \
+                --max-run-duration "$(python3 -c "print(int(($HOURS + 0.5) * 3600))")s" \
+                --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 30GB \
+                --service-account "$SA" --scopes cloud-platform --labels "library-run=$RUN" \
+                --metadata-from-file startup-script=scripts/gcloud/solve_vm.sh \
+                --metadata "^|^run=$RUN|bucket=$BUCKET|spots=$SPOTS|hours=$HOURS|max_flops=$MAX|repo=${{ github.repository }}|ref=${{ github.ref_name }}" \
+                < /dev/null && { echo "shard $SHARD on $T: $SPOTS"; break; }
+              echo "::warning::shard $SHARD didn't start on $T"
+            done
           done
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-          echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
 
   collect:
     needs: start
