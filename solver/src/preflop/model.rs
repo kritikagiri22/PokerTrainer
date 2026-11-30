@@ -76,10 +76,18 @@ pub struct Anchor {
 
 /// The fits, by stack-to-pot ratio (`scripts/fit_realization.py` prints this list).
 pub const ANCHORS: &[Anchor] = &[
+    // 3bp at 40bb, R2 0.93
+    Anchor { spr: 1.54, kind: Kind::ThreeBet, params: Params { alpha: 0.022, cubic: 11.679, position: 0.0148, initiative: 0.0606, play: [0.074, 0.217, 0.032, 0.240] } },
     // 3bp at 100bb, R2 0.88
     Anchor { spr: 4.66, kind: Kind::ThreeBet, params: Params { alpha: 0.419, cubic: 20.316, position: 0.0580, initiative: 0.0414, play: [0.043, 0.124, 0.051, -0.030] } },
+    // srp at 40bb, R2 0.88
+    Anchor { spr: 6.49, kind: Kind::SingleRaised, params: Params { alpha: 0.415, cubic: 15.542, position: 0.0501, initiative: 0.0156, play: [0.094, 0.120, 0.060, 0.119] } },
+    // 3bp at 200bb, R2 0.84
+    Anchor { spr: 9.64, kind: Kind::ThreeBet, params: Params { alpha: 0.000, cubic: 15.708, position: 0.0539, initiative: 0.0447, play: [0.088, 0.205, 0.047, 0.160] } },
     // srp at 100bb, R2 0.84
     Anchor { spr: 16.75, kind: Kind::SingleRaised, params: Params { alpha: 0.373, cubic: 15.465, position: 0.0520, initiative: 0.0063, play: [0.057, 0.168, 0.034, 0.040] } },
+    // srp at 200bb, R2 0.88
+    Anchor { spr: 34.37, kind: Kind::SingleRaised, params: Params { alpha: 0.163, cubic: 17.345, position: 0.0489, initiative: 0.0138, play: [0.100, 0.134, 0.042, 0.166] } },
 ];
 
 /// The rake rate the raked-game correction is fit at, and from which it applies in full.

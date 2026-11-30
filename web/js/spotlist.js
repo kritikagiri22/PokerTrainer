@@ -45,7 +45,7 @@ const depthWords = (bb) => `${Math.round(bb * 10) / 10}bb`;
 export function depthPicker(depthSel, spotSel, spots, onSpot) {
   const depths = spotDepths(spots);
   const label = depthSel.closest("label") || depthSel;
-  label.hidden = depths.length < 2;
+  label.style.display = depths.length < 2 ? "none" : "";
   const count = (d) => spots.filter((s) => (s.depth_bb ?? 100) === d).length;
   depthSel.innerHTML = depths.map((d) => `<option value="${d}">${depthWords(d)} · ${count(d)} spots</option>`).join("");
   let depth = depths.includes(100) ? 100 : depths[0];

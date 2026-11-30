@@ -1,9 +1,17 @@
 {
   "about": "What .github/workflows/calibration.yml solves when this file changes. See scripts/calibration/plan_calibration.py.",
-  "run": "The blind and button chart pots at 40bb and 200bb, for the postflop model's refit",
+  "run": "The gate: the refit 40bb and 200bb charts' own blind and button pots, against the refit model",
   "spots": [
-    "btn_vs_bb_srp_chart_40bb", "sb_vs_bb_srp_chart_40bb", "bb_vs_btn_3bp_chart_40bb", "sb_vs_btn_3bp_chart_40bb", "bb_vs_sb_3bp_chart_40bb",
-    "btn_vs_bb_srp_chart_200bb", "sb_vs_bb_srp_chart_200bb", "bb_vs_btn_3bp_chart_200bb", "sb_vs_btn_3bp_chart_200bb", "bb_vs_sb_3bp_chart_200bb"
+    "btn_vs_bb_srp_chart_40bb",
+    "sb_vs_bb_srp_chart_40bb",
+    "bb_vs_btn_3bp_chart_40bb",
+    "sb_vs_btn_3bp_chart_40bb",
+    "bb_vs_sb_3bp_chart_40bb",
+    "btn_vs_bb_srp_chart_200bb",
+    "sb_vs_bb_srp_chart_200bb",
+    "bb_vs_btn_3bp_chart_200bb",
+    "sb_vs_btn_3bp_chart_200bb",
+    "bb_vs_sb_3bp_chart_200bb"
   ],
   "flops": 25,
   "jobs": 20

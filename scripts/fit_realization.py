@@ -259,6 +259,13 @@ def fit(data, pot_type, equity, avail, depth=100):
     X, y, w = np.array(X), np.array(y), np.array(w)
     sw = np.sqrt(w)
     beta, *_ = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)
+    if beta[0] < 0:
+        # x and x^3 move together over the narrow equity edges of 3-bet pots, and the fit can trade
+        # one for the other into a share that falls as equity rises for small edges. Keep the model
+        # monotonic: no linear term, the cubic carries it.
+        X[:, 0] = 0.0
+        beta, *_ = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)
+        beta[0] = 0.0
     pred = X @ beta
     r2 = 1 - np.sum(w * (y - pred) ** 2) / np.sum(w * (y - np.average(y, weights=w)) ** 2)
     consts = dict(zip(sides, beta[6:]))
