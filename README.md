@@ -43,6 +43,10 @@ It has three parts:
    - **Opponents** profiles every player in your imported hands: VPIP, PFR, 3-bet, c-bets,
      folds to c-bets, aggression and showdowns, the player type each one plays like and what to
      do against them (see [Opponents](#opponents)).
+   - **Exploits** turns the same lens on you: how you play every situation in your hands against
+     GTO with the same hands on the same boards, your leaks ranked by how much an opponent who
+     noticed them would win, how they'd attack each one, and your play as a player type the
+     Postflop solver can solve against (see [Exploits](#exploits)).
    - **The review coach** explains every decision you drill or replay in plain language: the
      board, both ranges and who has the strongest hands, your hand and where it sits in your
      range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
@@ -420,6 +424,50 @@ undoes it.
 Results are modeled as a random walk with your win rate and standard deviation, the usual model
 for cash games. It leaves out tilt, game changes and moving down after losses, so real swings
 are, if anything, wilder.
+
+## Exploits
+
+The **Exploits** tab asks how a strong opponent would attack *you*. It reads your imported hands
+(the Hands tab) and compares what you do in each situation with what GTO does:
+
+- **Preflop**, each situation (opens, facing an open, a 3-bet or a 4-bet, by seat) against the
+  chart the Hands tab graded the hand with, using the chart's mix for the exact hand you held. So
+  folding 70% in the BB is compared with what the chart does with *your* BB hands, not an average.
+  What the chart says those choices already cost you is shown too.
+- **On the flop**, in heads-up pots the solution library has (the hosted library included), the
+  solver's play at the same decision on the same flop, or the closest solved flop, for its whole
+  range, at the bet size closest to the one you faced: c-bets, betting when checked to, leading,
+  and facing a bet in and out of position.
+- **On the turn and river**, and on flops the library doesn't have, facing a bet is compared with
+  pot odds (GTO folds about as often as the call risks against the pot) and betting with the range
+  a solid regular shows. These are marked, so you know which comparisons are solves.
+
+A difference counts as a leak when it's at least 5 points and two standard errors from GTO
+(**Clear**) or 1.3 (**Likely**), with at least 12 chances; the rest wait under **Not sure yet**.
+Each leak says what you do and what GTO does, **how they attack it** (an over-folder gets bluffed
+with any two cards, a caller gets value bet thin and never bluffed, a player who c-bets everything
+gets floated and raised) and **the fix**, with **Drill it** for that situation, **Drill your
+hands** for preflop ones, and the hands it came from.
+
+**What a leak is worth to an opponent** is an estimate, worked out per time the spot comes up and
+then per 100 hands: folding too often, each extra bluff they make wins the difference in folds
+times the pot after the bet, and they can turn about half the hands they'd give up with into
+bluffs; calling too often, about half a bet more for each extra call; betting or raising too
+often, about half your bet; betting too rarely, about a quarter of the pot you give up. Preflop,
+what the chart says the choices already lose is added. The leaks are ranked by it. **How the
+numbers are worked out** on the tab says the same.
+
+**You as a player type** turns your play after the flop into a player type (how much more or less
+often than GTO you fold, call and bet or raise, by street and situation, from situations with at
+least 8 chances). **Solve how to beat you** saves it as **You (from your hands)** in the Postflop
+solver's player types and solves your most common heads-up pot on one of its flops; pick **You
+(from your hands)** under Player type when the solve is done, and the solver finds the best exploit
+of your play, side by side with GTO, for an exact answer to what the estimate guesses at. The type
+mixes your play in and out of position, so it's a sketch of you, not a copy.
+
+Your stats (VPIP, PFR, 3-bet, c-bet, folds to c-bets and so on) are shown against the range a
+solid winning regular usually shows, as on the Opponents tab. **Hands** limits everything to the
+last 30 or 90 days or your last 1,000 hands.
 
 ## Opponents
 

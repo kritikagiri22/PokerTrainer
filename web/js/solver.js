@@ -933,10 +933,11 @@ function typeHtml(prof, solving) {
   const chosen = prof ? types.profileById(prof.id) || { id: prof.id, name: prof.name, rules: types.rulesFromList(prof.rules) } : null;
   const player = prof?.player || prefs.player;
   const strength = prof?.strength ?? prefs.strength;
-  const known = new Set(types.PROFILES.map((p) => p.id));
+  const all = types.allProfiles();
+  const known = new Set(all.map((p) => p.id));
   const options = [
     `<option value="">None: plays GTO</option>`,
-    ...types.PROFILES.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`),
+    ...all.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`),
     ...(chosen && !known.has(chosen.id) ? [`<option value="${esc(chosen.id)}">${esc(chosen.name)}</option>`] : []),
   ];
   return `
