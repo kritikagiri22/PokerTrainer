@@ -2,8 +2,9 @@
 # .github/calibration-run.json and push to library-build to start a run: one job builds the
 # solvers and splits the solves across machines (scripts/calibration/plan_calibration.py), each
 # machine solves its flops, and a last job extracts every hand class's share of the pot
-# (scripts/fit_realization.py --extract), fits the model at every stack depth and pushes the
-# results to calibration/ on the library-data branch.
+# (scripts/fit_realization.py --extract), fits the model at every stack depth, checks the solves
+# against the model in scripts/calibration/anchors.json (the gate a chart passes before it feeds
+# the library) and pushes the results to calibration/ on the library-data branch.
 name: Calibration
 
 on:
@@ -107,7 +108,9 @@ jobs:
         run: |
           pip install numpy > /dev/null
           python3 scripts/fit_realization.py --extract calib --json anchors.json | tee fit.txt
+          # The gate: the same solves against the model the charts were made with.
+          python3 scripts/fit_realization.py --check scripts/calibration/anchors.json --json gate.json | tee gate.txt
           mkdir -p data/calibration
-          cp scripts/calibration/realization_data.json anchors.json fit.txt data/calibration/
+          cp scripts/calibration/realization_data.json anchors.json fit.txt gate.json gate.txt data/calibration/
       - name: Push the fit
         run: scripts/push_library.sh data "Fit the postflop model at every depth" calibration

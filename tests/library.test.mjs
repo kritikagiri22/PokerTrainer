@@ -264,3 +264,38 @@ test("the hosted library fills in spots the local one lacks or has fewer flops o
   assert.equal(byId.c.base, "https://example.test/lib");
   assert.equal(D.mergeIndexes(local, null), local);
 });
+
+test("format 2 indexes keep a count instead of the flop list, and every spot gets a family and depth", () => {
+  const index = D.normalizeIndex({
+    format: 2,
+    flops: [["AsKdQc", 24], ["7h5d2c", 24], ["9s9h4d", 12]],
+    spots: [
+      { id: "btn_vs_bb_srp", count: 2 },
+      { id: "btn_vs_bb_srp_150bb", depth_bb: 150, family: "btn_vs_bb_srp", flops: ["9s9h4d"] },
+      { id: "old_spot", flops: [{ flop: "AsKdQc", exploitability_pct: 0.4 }] },
+    ],
+  });
+  const [a, b, c] = index.spots;
+  assert.deepEqual(a.flops.map((f) => f.flop), ["AsKdQc", "7h5d2c"]);
+  assert.equal(a.family, "btn_vs_bb_srp");
+  assert.equal(a.depth_bb, 100);
+  assert.deepEqual(b.flops, [{ flop: "9s9h4d" }]);
+  assert.equal(c.flops[0].exploitability_pct, 0.4);
+  assert.equal(c.family, "old_spot");
+});
+
+test("the lookup picks the closest solved depth on a log scale and labels it", () => {
+  const spot = (depth) => ({ id: `x_${depth}bb`, name: "BTN vs BB", family: "btn_vs_bb_srp", depth_bb: depth, flops: [{ flop: "AsKdQc" }] });
+  const index = { spots: [spot(40), spot(100), spot(150), spot(200), { ...spot(260), flops: [] }] };
+  assert.equal(D.lookupSpot(index, "btn_vs_bb_srp", 102).match, "exact");
+  const near = D.lookupSpot(index, "btn_vs_bb_srp", 128);
+  assert.equal(near.depth, 150); // log(150/128) < log(128/100)
+  assert.equal(near.match, "near");
+  assert.match(near.label, /Solved at 150bb\. Your hand was 128bb\./);
+  assert.equal(D.lookupSpot(index, "btn_vs_bb_srp", 300).depth, 200); // 260bb has nothing solved
+  assert.equal(D.lookupSpot(index, "btn_vs_bb_srp", 20).match, "outside");
+  assert.equal(D.lookupSpot(index, "co_vs_bb_srp", 100), null);
+  assert.equal(D.nearestDepth(69), 60);
+  assert.equal(D.nearestDepth(70), 80); // the log midpoint of 60 and 80 is 69.3
+  assert.equal(D.mixWeight(D.ASSUMED_DEPTH_MIX, 110), D.ASSUMED_DEPTH_MIX[100]);
+});

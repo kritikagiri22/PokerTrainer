@@ -225,3 +225,13 @@ test("graded decisions read like the Drill's log for the Progress tab", () => {
   assert.ok(Math.abs(sum.loss - (rows[1].pre.decisions[0].loss + 1)) < 1e-9);
   assert.equal(sum.worst, 3);
 });
+
+test("the library's bet tree follows the stack-to-pot ratio", () => {
+  assert.deepEqual(H.bandBets(1.8, true).flop, { oop: "33%", ip: "33%", raise: "a" });
+  assert.equal(H.bandBets(4.5, false).flop.ip, "33%, 66%");
+  assert.equal(H.bandBets(4.5, false).flop.oop, "");
+  assert.equal(H.bandBets(16, true).flop.oop, "33%, 75%");
+  assert.equal(H.bandBets(16, true).turn.ip, "66%");
+  assert.equal(H.bandBets(35, true).turn.ip, "66%, 150%");
+  assert.equal(H.bandBets(35, true).river.oop, "75%, 150%");
+});

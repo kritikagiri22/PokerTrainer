@@ -39,10 +39,13 @@ export function facingOf(toCall, aggressiveActions) {
 }
 
 /** Facts for a decision of the library's flop solves (data.js loadSolution). */
-export function libraryFacts({ sol, node, combo, board, names, chosen = null, aggressor = null }) {
+export function libraryFacts({ sol, node, combo, board, names, chosen = null, aggressor = null, depth = null }) {
   const { other, answers } = C.fromLibrary(sol, node);
   const aggressive = node.path.filter((l) => /^(Bet|Raise|All-in)/.test(l)).length;
-  return C.postflopFacts({ node, combo, board, names, chosen, other, answers, aggressor, facing: facingOf(node.to_call_bb, aggressive) });
+  const facts = C.postflopFacts({ node, combo, board, names, chosen, other, answers, aggressor, facing: facingOf(node.to_call_bb, aggressive) });
+  // {solved, hand} in bb when the library's solve is at another depth than the hand was played at.
+  if (depth && Math.abs(Math.log(depth.solved / depth.hand)) > Math.log(1.05)) facts.depth = depth;
+  return facts;
 }
 
 /**

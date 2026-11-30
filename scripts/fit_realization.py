@@ -268,13 +268,79 @@ def fit(data, pot_type, equity, avail, depth=100):
     return beta[0], beta[1], beta[2:6], r2, result
 
 
+def model_params(anchors, spr, kind_raked=None):
+    """solver/src/preflop/model.rs params(): linear from all-in to the lowest anchor, then linear
+    in log(SPR) from anchor to anchor, constant beyond the highest. No rake."""
+    keys = ("alpha", "cubic", "position", "initiative")
+    allin = {"alpha": 1.0, "cubic": 0.0, "position": 0.0, "initiative": 0.0, "play": [0.0] * 4}
+    lerp = lambda a, b, t: {**{k: a[k] + (b[k] - a[k]) * t for k in keys},
+                            "play": [x + (y - x) * t for x, y in zip(a["play"], b["play"])]}
+    anchors = sorted(anchors, key=lambda a: a["spr"])
+    if spr <= 0:
+        return allin
+    if spr < anchors[0]["spr"]:
+        return lerp(allin, anchors[0], spr / anchors[0]["spr"])
+    for a, b in zip(anchors, anchors[1:]):
+        if spr < b["spr"]:
+            return lerp(a, b, (np.log(spr) - np.log(a["spr"])) / (np.log(b["spr"]) - np.log(a["spr"])))
+    return anchors[-1]
+
+
+def check(data, anchors, equity, avail, spots=None, tolerance=0.02):
+    """The gate: for each solved spot, each side's average share of the pot in the solves against
+    what the model (at the spot's stack-to-pot ratio) predicts for the same hands. Returns rows
+    [{spot, side, solved, model, diff}] and whether every |diff| is within `tolerance` of the pot."""
+    feats = np.array([features(c) for c in CLASSES])
+    x = equity - 0.5
+    rows = []
+    # By default the chart spots: where a chart's own ranges meet, which is what the gate is about.
+    for s in spots or [s for s in data if s in SPOTS and "_chart" in s]:
+        d = data[s]
+        spr = d["stack_bb"] / d["pot_bb"]
+        p = model_params(anchors, spr)
+        raiser_ip = SPOTS[s][3]
+        edge = p["position"] + (p["initiative"] if raiser_ip else -p["initiative"])  # IP's edge
+        for side in ("oop", "ip"):
+            other = "ip" if side == "oop" else "oop"
+            m = avail * parse_range(d["ranges"][other])[None, :]
+            mass = m.sum(1)
+            x1, x3 = (m * x).sum(1) / mass, (m * x ** 3).sum(1) / mass
+            f_opp = (m @ feats) / mass[:, None]
+            sign = 1 if side == "oop" else -1  # x is from this side's view; OOP loses the edge
+            solved = model = weight = 0.0
+            for cls, share, _, reach in d[side]:
+                a = CLASS_INDEX[cls]
+                pred = 0.5 + p["alpha"] * x1[a] + p["cubic"] * x3[a] + float(np.dot(p["play"], feats[a] - f_opp[a])) - sign * edge
+                solved += reach * share
+                model += reach * pred
+                weight += reach
+            rows.append({"spot": s, "side": side, "spr": spr, "solved": solved / weight, "model": model / weight,
+                         "diff": (model - solved) / weight})
+    return rows, all(abs(r["diff"]) <= tolerance for r in rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--extract", metavar="CALIB_DIR", help="re-extract the per-class data from solves first")
     ap.add_argument("--json", metavar="FILE", help="also write every anchor's numbers as JSON")
+    ap.add_argument("--check", metavar="ANCHORS", help="don't fit: check the solves against these anchors "
+                    "(the --json of an earlier fit), the gate a chart passes before it feeds the library")
+    ap.add_argument("--tolerance", type=float, default=0.02, help="--check: largest gap allowed, as a share of the pot")
     args = ap.parse_args()
     data = extract(args.extract) if args.extract else json.load(open(DATA))
     equity, avail = load_equity(), removal()
+    if args.check:
+        anchors = json.load(open(args.check))["anchors"]
+        rows, ok = check(data, anchors, equity, avail, tolerance=args.tolerance)
+        print(f"{'spot':30} {'side':4} {'SPR':>5} {'solved':>7} {'model':>7} {'gap':>7}")
+        for r in rows:
+            flag = "" if abs(r["diff"]) <= args.tolerance else "  <-- outside"
+            print(f"{r['spot']:30} {r['side']:4} {r['spr']:5.1f} {r['solved']:7.3f} {r['model']:7.3f} {r['diff']:+7.3f}{flag}")
+        print(f"\ngate {'passed' if ok else 'failed'}: every side within {args.tolerance * 100:g}% of the pot" if ok
+              else f"\ngate failed: some sides are more than {args.tolerance * 100:g}% of the pot from the model")
+        if args.json:
+            json.dump({"rows": rows, "passed": ok, "tolerance": args.tolerance}, open(args.json, "w"), indent=1)
+        return
     anchors = []
     depths = sorted({depth_of(s, data) for s in data if s in SPOTS})
     for depth in depths:

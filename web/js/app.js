@@ -117,7 +117,7 @@ function start(name) {
   if (name === "progress") return initProgress(views.progress, { onDrill: drill });
   if (name === "bankroll") return initBankroll(views.bankroll, { onDrill: drill, onOpenHand: showHand });
   if (name === "opponents") return initOpponents(views.opponents, { onDrill: drill, onOpenHand: showHand, onOpenHands: () => show("hands") });
-  if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode });
+  if (name === "hands") return initHands(views.hands, { onDrill: drill, onOpenPreflop: openPreflop, onOpenSolver: openSolverNode, onOpenStudy: openStudy });
   return initDrill(views.drill, { onOpenStudy: openStudy, onOpenSolver: openSolverNode, onOpenPreflop: openPreflop, onOpenProgress: () => show("progress"), onOpenHand: showHand });
 }
 

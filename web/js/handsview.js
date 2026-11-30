@@ -12,7 +12,7 @@ import { rakeText, measureRake } from "./rake.js";
 import { cardsHtml, handClass } from "./cards.js";
 import * as C from "./coach.js";
 import * as CV from "./coachview.js";
-import { DEPTHS, nearestDepth, setDepthMix, ASSUMED_DEPTH_MIX } from "./data.js";
+import { DEPTHS, nearestDepth, setDepthMix, ASSUMED_DEPTH_MIX, loadIndex, lookupSpot, hasFlop } from "./data.js";
 
 const PREFS = "pokertrainer.handsview.v1";
 const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"]];
@@ -70,7 +70,7 @@ function savePrefs() {
   } catch {}
 }
 
-/** hooks: {onDrill(spec), onOpenPreflop({pack, history, cls}), onOpenSolver({path, solution, cls})} */
+/** hooks: {onDrill(spec), onOpenPreflop({pack, history, cls}), onOpenSolver({path, solution, cls}), onOpenStudy(spotId, flop, path)} */
 export async function initHands(root, hooks = {}) {
   state.root = root;
   state.hooks = hooks;
@@ -80,6 +80,7 @@ export async function initHands(root, hooks = {}) {
     if (root.isConnected && !root.hidden && !state.importing && !state.running) refreshHands();
   });
   state.persistent = await D.isPersistent();
+  state.index = await loadIndex().catch(() => null);
   await refreshHands();
 }
 
@@ -517,8 +518,21 @@ function detailHtml() {
     ${notes.length ? `<ul class="cautions">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     ${coachTakeHtml(row)}
     ${handLogHtml(row)}
+    ${libraryHtml(row)}
     ${analysisBox(row)}
     <details class="hd-raw"><summary>Hand history</summary><pre>${esc(hand.raw)}</pre></details>`;
+}
+
+/** Where the presolved library has this hand's pot: the closest solved depth, and whether its flop is solved. */
+function libraryHtml(row) {
+  const setup = setupOf(row);
+  if (setup.reason || !setup.family || !state.index || !state.hooks.onOpenStudy) return "";
+  const found = lookupSpot(state.index, setup.family, setup.depth, { flop: setup.board });
+  if (!found) return "";
+  const exactFlop = hasFlop(found.spot, setup.board);
+  return `<p class="meta hd-library">In the library: ${esc(found.spot.name)}. ${esc(found.label)}
+    ${exactFlop ? "This flop is solved there." : "This flop isn't solved there yet: Study shows the closest solved texture."}
+    <button class="link" data-study="${esc(found.spot.id)}|${esc(setup.board)}">Open in Study</button></p>`;
 }
 
 function analysisBox(row) {
@@ -574,6 +588,9 @@ function wireDetail(body) {
     } else if (t.dataset.opensv !== undefined) {
       const d = row.post.decisions[+t.dataset.opensv];
       state.hooks.onOpenSolver({ path: d.history.map((step, j) => ({ step, label: d.line[j] })), solution: "gto", cls: handClass(row.hand.cards) });
+    } else if (t.dataset.study) {
+      const [spotId, flop] = t.dataset.study.split("|");
+      state.hooks.onOpenStudy(spotId, flop, []);
     } else if (t.dataset.analyze) {
       enqueue([t.dataset.analyze]);
     } else if (t.dataset.exact) {

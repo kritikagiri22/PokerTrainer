@@ -655,6 +655,7 @@ export function explainPostflop(facts, opts = {}) {
 
   const caution = cautionItem(facts);
   if (caution) items.push({ key: "caution", label: "Caution", text: caution });
+  if (facts.depth) items.push({ key: "depth", label: "Stacks", text: depthItem(facts.depth) });
   if (opts.board !== false) items.push({ key: "board", label: "Board", text: boardItem(facts) });
   const ranges = rangesItem(facts);
   if (ranges) items.push({ key: "ranges", label: "Ranges", text: ranges });
@@ -673,6 +674,14 @@ export function explainPostflop(facts, opts = {}) {
 
 /** Hands at a decision losing more than this share of the pot to their own best play: the solve hasn't settled there. */
 const UNSETTLED = 0.05;
+
+/** A note when the library's solve is at another stack depth than the hand. */
+function depthItem({ solved, hand }) {
+  const deeper = solved > hand;
+  return `This is the library's solve at ${Math.round(solved)}bb, and your hand was ${Math.round(hand)}bb. With ${deeper ? "more" : "less"} behind, `
+    + `${deeper ? "the solve has more room to bet and raise and plays more for the later streets" : "the solve gets the money in sooner and plays closer to its equity"}, `
+    + `so read the frequencies as close, not exact. The Reports tab's "By stack depth" view shows how this decision moves from depth to depth.`;
+}
 
 /** A warning when the solve hasn't settled at this decision or in the answers to it. */
 function cautionItem(facts) {

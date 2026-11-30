@@ -3,13 +3,22 @@
 # (scripts/plan_shards.py), each machine solves its spots (scripts/build_library.py) and pushes
 # the packed files to the library-data branch, and a last job rewrites the index and reports.
 # The web app reads library-data next to its own web/data/library (web/js/data.js).
+#
+# Every night it also runs .github/library-nightly.json from the default branch: a time budget
+# over every spot, split across depths by how often each is played, so the library keeps growing
+# toward the spots that matter most (and re-solves files a changed chart or tree made out of date).
 name: Library
 
 on:
   push:
     branches: [library-build]
     paths: [".github/library-run.json"]
+  schedule:
+    - cron: "0 8 * * *"  # 2 AM in Chicago
   workflow_dispatch:
+
+env:
+  RUN_FILE: ${{ github.event_name == 'schedule' && '.github/library-nightly.json' || '.github/library-run.json' }}
 
 permissions:
   contents: write
@@ -48,7 +57,7 @@ jobs:
           retention-days: 1
       - name: Split the spots across machines
         id: plan
-        run: echo "matrix=$(python3 scripts/plan_shards.py --run .github/library-run.json --library data)" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python3 scripts/plan_shards.py --run "$RUN_FILE" --library data)" >> "$GITHUB_OUTPUT"
 
   solve:
     needs: plan
@@ -73,7 +82,7 @@ jobs:
       - run: chmod +x solver/target/release/pt-solver
       - name: Solve
         run: |
-          MAX=$(python3 -c "import json; print(json.load(open('.github/library-run.json')).get('max_flops') or '')")
+          MAX=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('max_flops') or '')")
           python3 scripts/build_library.py --spots ${{ matrix.spots }} --hours ${{ matrix.hours }} \
             ${MAX:+--max-flops $MAX} --no-index --library data --masters "$RUNNER_TEMP/masters"
       - name: Push the solves

@@ -419,7 +419,14 @@ export function postflopSpot(hand, pre, pack, { rake, exact = false } = {}) {
     bets,
     rake: rake || pack.config.rake || { rate: 0, cap_bb: 0 },
   };
-  return { spot, board: hand.board.slice(0, 3).join(""), players: { oop: who.oop, ip: who.ip }, hero: who.hero, added, tree: addSizes ? "exact" : "library", offTree };
+  // The library's name for this pot: the preflop aggressor, the caller and the pot (btn_vs_bb_srp).
+  const potType = ["", "srp", "3bp", "4bp"][raisesPre.length] || null;
+  const caller = lastRaiser === oopSeat ? ipSeat : oopSeat;
+  const family = potType && lastRaiser != null ? `${pf.SEATS[lastRaiser].toLowerCase()}_vs_${pf.SEATS[caller].toLowerCase()}_${potType}` : null;
+  return {
+    spot, board: hand.board.slice(0, 3).join(""), players: { oop: who.oop, ip: who.ip }, hero: who.hero, added,
+    tree: addSizes ? "exact" : "library", offTree, family, depth: effectiveStack(hand),
+  };
 }
 
 /** Index of the solve's action for a postflop action of the hand, or -1. */

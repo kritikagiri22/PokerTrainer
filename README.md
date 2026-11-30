@@ -239,10 +239,16 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
   3-bet).
 - **After the flop**, a hand that sees a flop heads-up can be solved on pt-server: **Analyze
   the flop, turn and river** sets up the spot with both ranges from the chart, the hand's real
-  pot and stacks, the usual bet sizes plus the ones the hand used, and the rake of the hand's
-  stake (below; the chart's rake until there are enough hands to measure it), solves it (a
-  minute or a few) and grades each of your decisions in it. **Analyze the next 5** does the
-  biggest pots first. If the chart never plays your hand that way preflop, it's added to your
+  pot and stacks (so its own depth, never a nearby one), the library's bet sizes for that
+  stack-to-pot ratio with each of your bets counted as the nearest size, and the rake of the
+  hand's stake (below; the chart's rake until there are enough hands to measure it), solves it
+  (about a minute) and grades each of your decisions in it. A bet more than a third of the pot
+  from every library size gets the hand's own sizes added, and **Solve with this hand's exact
+  sizes** does that for any hand, which is slower. **Analyze the next 5** does the biggest pots
+  first, and **Analyze all** queues every hand: start it before bed with the tab open, and it
+  works through the night with the screen kept on. Each hand also says where the presolved
+  library has its pot (the closest depth, and whether its flop is solved), with a link to it in
+  Study. If the chart never plays your hand that way preflop, it's added to your
   range at a low weight so the solver has a strategy for it. Analyzing replaces the solve that's
   open in the Postflop solver tab (and needs no other solve to be running).
 - **Rake**, measured from your hands for every stake you played: the share of the pot taken
@@ -690,11 +696,22 @@ prints the tree size and memory, and `--iters`, `--accuracy`, `--check-every` an
 
 ## The solution library
 
-The library is every heads-up pot at a 6-max table that the 100bb preflop chart reaches the
-flop with: 15 single-raised pots, 15 3-bet pots and 18 4-bet pots, 92% of all flops. Each is
-solved on as many flops as the time spent building it allowed, the spots that matter most getting
-the most. `web/data/library/index.json` lists the spots and their solved flops; the Study tab
-shows how many each one has.
+The library is every heads-up pot at a 6-max table that the preflop charts reach the flop with,
+at seven stack depths: 40, 60, 80, 100, 150, 200 and 260bb. At 100bb that's 15 single-raised
+pots, 15 3-bet pots and 18 4-bet pots, 92% of all flops; the other depths have their own chart
+and their own spots (`btn_vs_bb_srp_150bb`). Each is solved on as many flops as the time spent
+building it allowed, the spots that matter most getting the most. `index.json` lists the spots
+and how many flops each has solved; the Study tab shows it.
+
+**Stack depths.** Study, Reports, Simplify and the Drill have a **Stacks** picker next to the
+spot. Reports adds **By stack depth**: the same decision at every depth, averaged over the flops,
+which shows how a c-bet or a check-raise moves as stacks deepen. The Drill can deal one depth or
+**mix depths like my games**, in the proportions the Hands tab measures from your hands (its
+**Stacks you play** panel; until you have 50 hands it assumes 40% at 100bb and the rest spread
+over the other depths). For a hand at a depth in between, the app shows the closest solved depth
+on a log scale and says so ("Solved at 150bb. Your hand was 128bb."), and the review coach adds
+a note on what the difference changes. Depths are never blended: each comes from a different
+chart, so the two solves don't hold the same hands.
 
 The library has two homes. `web/data/library/` in this branch is the copy the app ships with.
 The `library-data` branch is where GitHub's runners grow it (`.github/workflows/library.yml`).
@@ -702,9 +719,10 @@ The app reads both and uses, for each spot, whichever copy has more flops solved
 `library-data` files from `raw.githubusercontent.com` as you open them. Offline, the local copy
 works on its own.
 
-- **Spots** (`spots/*.json`, written by `scripts/make_spots.py --min-share 0.0005`): who raised
-  and who called, the pot, the stacks and both ranges, taken from the 100bb no-rake preflop chart
-  (`web/data/preflop/100bb.json`), with how often each pot comes up and its stack-to-pot ratio.
+- **Spots** (`spots/*.json`, written by `scripts/make_spots.py --min-share 0.0005`, and for the
+  other depths by `scripts/make_depths.py`): who raised and who called, the pot, the stacks and
+  both ranges, taken from that depth's no-rake preflop chart (`web/data/preflop/100bb.json`,
+  `150bb.json` and so on), with how often each pot comes up and its stack-to-pot ratio.
   Bet sizes follow the ratio: 33% and 75% of the pot on the flop in single-raised pots, 33% and
   66% in 3-bet pots, for the preflop raiser and for the player in position, raises to 3x, one
   size on the turn (66%) and the river (75%) with no raises there. 4-bet pots, with about two
@@ -745,6 +763,29 @@ you like: what's solved stays, and the next run carries on. Each solve takes 10 
 minutes on 4 cores to 0.5% of the pot. The full solves are also kept in `solver/cache/library/`
 (not in git), so `--repack` can pack them again after a change to the file format.
 
+- **Stamps.** Every packed file records what it was solved from: a hash of its spot's pot,
+  stacks, ranges and bets, the preflop chart's hash and the solver version
+  (`build_library.py` `stamp_of`). When a chart or a tree changes, the index counts that spot's
+  older files as `stale` and the next build solves them again first. Files from before stamps
+  count as current.
+
+### Charts at other depths, and the gate
+
+The preflop solver can't play flops, so it values a pot that sees one with a model fitted to real
+postflop solves (`solver/src/preflop/model.rs`). The fit used to come from 100bb only, two
+stack-to-pot ratios (4.7 and 16.8), with everything below sliding to all-in and everything above
+held flat. Now it's fitted at 40bb, 100bb and 200bb, single-raised and 3-bet pots each, which
+gives six anchors from a ratio of about 1.5 to 35, and the model reads between them on a log
+scale (`ANCHORS`). `scripts/make_depths.py` then solves each depth's chart (at 60bb and less the
+3-bet may be all-in) and writes its spots.
+
+The fit and the check both run on GitHub's runners (`.github/workflows/calibration.yml`, started
+by pushing `.github/calibration-run.json` to `library-build`): the five blind and button pots of
+a chart (`preflop_check.py --spots`), 25 flops each, solved postflop and compared hand class by
+hand class with what the model assumed (`fit_realization.py --extract`, then `--check`). A chart
+passes the gate when every side of every pot gets within 2% of the pot of the model; only then
+do its spots feed the library. The results go to `calibration/` on the `library-data` branch.
+
 ### Grow it on GitHub's runners
 
 Edit `.github/library-run.json` (which spots, how many flops each, how many machines, how long)
@@ -754,6 +795,13 @@ machines), solves them with `build_library.py --no-index`, pushes each machine's
 `library-data` branch (`scripts/push_library.sh` retries when another machine pushed first) and
 then rewrites the index and reports there. Standard runners are free in public repositories:
 4 cores and 16 GB each, up to 6 hours a job.
+
+Every night at 2 AM Chicago time the same workflow runs `.github/library-nightly.json` from the
+main branch: 8 machines for 4 hours over every spot, each machine on one depth, the depths
+sharing the machines by how often they're played (`depth_mix`; set it from the Hands tab's
+**Stacks you play**). Each machine tops its spots up to the 25-flop floor, solves stale files
+again, and then spends what's left where it's worth the most. Turn it off by deleting the
+`schedule` lines in `library.yml`, or in the repository's Actions settings.
 
 ### Add your own spot
 
