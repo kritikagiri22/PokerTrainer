@@ -75,12 +75,22 @@ header {
   border-bottom: 1px solid var(--line);
 }
 header h1 { font-size: 17px; margin: 0; }
-header nav { display: flex; flex-wrap: wrap; gap: 4px; }
-header nav button {
+/* The app's header (js/nav.js): the groups along the top, the open group's tabs under them. */
+body > header { display: block; padding: 0; }
+body > header .bar { display: flex; align-items: center; gap: 24px; padding: 10px 20px 6px; }
+body > header h1 a { color: inherit; text-decoration: none; }
+body > header nav { display: flex; gap: 4px; }
+body > header nav button {
   border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600;
-  padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  padding: 6px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap;
 }
-header nav button.active { background: var(--bg); color: var(--text); }
+body > header nav.groups button { font-size: 15px; }
+body > header nav.groups button.active { background: var(--bg); color: var(--text); }
+body > header nav.tabs-row { gap: 2px; padding: 0 14px; }
+body > header nav.tabs-row[hidden] { display: none; }
+body > header nav.tabs-row button { border-radius: 0; padding: 7px 10px 6px; border-bottom: 2px solid transparent; font-size: 13px; }
+body > header nav.tabs-row button:hover { color: var(--text); }
+body > header nav.tabs-row button.active { color: var(--text); border-bottom-color: var(--accent); }
 main { padding: 16px; }
 
 .panel {
@@ -855,12 +865,16 @@ table.too-wide { display: block; max-width: 100%; overflow-x: auto; }
 /* Phones and tablets: one scrolling row of tabs, tables that scroll inside their panel, the
    Drill's next button always in reach, and no keyboard hints on touch screens. */
 @media (max-width: 700px) {
-  header { flex-wrap: nowrap; gap: 12px; padding: 8px 0 8px 12px; position: sticky; top: 0; z-index: 30; }
-  header h1 { font-size: 15px; flex: none; }
-  header nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-right: 12px;
+  body > header { position: sticky; top: 0; z-index: 30; }
+  body > header .bar { gap: 12px; padding: 6px 0 2px 12px; }
+  body > header h1 { font-size: 15px; flex: none; }
+  body > header nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-right: 12px; }
+  body > header nav.tabs-row { padding: 0 12px 0 4px;
     mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
-  header nav::-webkit-scrollbar { display: none; }
-  header nav button { flex: none; padding: 8px 10px; }
+  body > header nav::-webkit-scrollbar { display: none; }
+  body > header nav button { flex: none; padding: 8px 10px; }
+  body > header nav.groups button { padding: 7px 8px; }
+  body > header nav.tabs-row button { padding: 8px 9px 7px; }
   main { padding: 10px; }
   .panel { padding: 12px; }
   /* The Drill: the next-hand button floats at the bottom once you've answered. */
@@ -1175,3 +1189,29 @@ table.dg-table tr.dg-total th, table.dg-table tr.dg-total td { font-weight: 700;
 }
 .liveview textarea { font-family: inherit; }
 .lv-tabs button { white-space: nowrap; }
+/* Home */
+@media (max-width: 520px) { body > header h1 { display: none; } body > header .bar { padding-left: 4px; } }
+.home { display: grid; gap: 16px; max-width: 1200px; margin: 0 auto; }
+.home-head h2 { margin: 2px 0 0; font-size: 20px; }
+.home-head p { margin: 2px 0 0; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+.home .panel p { margin: 0 0 8px; }
+.home-tasks { margin-bottom: 8px; }
+.home-tasks li { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.home-check { color: var(--good); font-weight: 700; text-align: center; }
+.home-done { color: var(--good); font-weight: 600; }
+.home-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.home-buttons button { width: auto; }
+.home-live { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; border-color: var(--accent); }
+.home-tile { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.home-tile:hover { border-color: var(--accent); }
+.home-tile b.home-tile-text { font-size: 22px; }
+.home-all h3 { margin: 6px 0 10px; }
+.home-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+@media (max-width: 400px) { .home-groups { grid-template-columns: minmax(0, 1fr); } }
+.home-group h4 { margin: 0 0 6px; font-size: 14px; }
+.home-group h4 small { font-weight: 400; margin-left: 4px; }
+.home-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.home-group li { font-size: 13px; line-height: 1.35; }
+.home-group li button.link { font-size: 13px; font-weight: 600; }

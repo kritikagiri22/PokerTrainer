@@ -1,6 +1,6 @@
 // The turn and the river of a library flop, hand by hand. The library stores every flop
 // decision and a report of every turn card; to see each hand's strategy on a turn card, the
-// Study tab asks pt-server to solve the turn and river from the ranges the flop line leaves
+// Library tab asks pt-server to solve the turn and river from the ranges the flop line leaves
 // (one bet size a street, so it takes well under a second) and browses that solve.
 
 const ROUND = 1e4;

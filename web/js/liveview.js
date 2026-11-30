@@ -431,7 +431,7 @@ async function postLookup(s, lk) {
   const index = (state.index ??= await loadIndex());
   const found = L.findLibrarySpot(index, { raiser: lk.raiser, caller: lk.caller, pot: lk.pot, depthBb: depthOf(s) });
   const seats = pf.SEATS;
-  if (!found) return `<p class="hint">The library has no ${seats[lk.raiser]} vs ${seats[lk.caller]} ${POTS.find((p) => p[0] === lk.pot)[1].toLowerCase()} yet. Try the Study tab, or solve it in the Postflop solver.</p>`;
+  if (!found) return `<p class="hint">The library has no ${seats[lk.raiser]} vs ${seats[lk.caller]} ${POTS.find((p) => p[0] === lk.pot)[1].toLowerCase()} yet. Try the Library, or solve it in the Postflop solver.</p>`;
   const { spot, depth } = found;
   const flop = lk.flop.join("");
   const where = findFlop(spot, flop);

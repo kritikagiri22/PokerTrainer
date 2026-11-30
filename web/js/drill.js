@@ -1891,7 +1891,7 @@ function renderResult(q) {
   const next = liveHand ? "Continue" : "Next hand";
   const links = [];
   if (isPre(q) && ui.hooks.onOpenPreflop) links.push(`<button id="dr-open" class="link">Open in the Preflop solver</button>`);
-  if (q.src === "flops" && ui.hooks.onOpenStudy) links.push(`<button id="dr-open" class="link">Open in Study</button>`);
+  if (q.src === "flops" && ui.hooks.onOpenStudy) links.push(`<button id="dr-open" class="link">Open in the Library</button>`);
   if (q.src === "live" && ui.hooks.onOpenSolver) links.push(`<button id="dr-open" class="link">Open in the Postflop solver</button>`);
   if (q.fromHand?.key && ui.hooks.onOpenHand) links.push(`<button id="dr-hand" class="link">Show ${q.mine ? "the" : "your"} hand</button>`);
   const who = isPre(q) ? pf.SEATS[q.spot.seat] : esc(q.names[q.hero]);

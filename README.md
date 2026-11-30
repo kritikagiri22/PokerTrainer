@@ -12,7 +12,15 @@ It has three parts:
    heads-up 6-max pot, with ranges from the preflop solver's 100bb chart, solved ahead of time on
    a spread of flops that covers every texture, so any spot and any flop opens at once (see
    [The solution library](#the-solution-library)).
-3. **Web app** (`web/`): a static site with no build step.
+3. **Web app** (`web/`): a static site with no build step. Its tabs are in five groups along
+   the top, **Play** (Drill, Play vs solver, Live), **Study** (Library, Reports, Stack depth,
+   Simplify, Cheat sheets, Range builder), **Solve** (the preflop, postflop and multiway solvers
+   and Range vs range), **Review** (Hands, Exploits, Opponents) and **Track** (Progress, Plan,
+   Bankroll, Variance), with the open group's tabs in a row under them (see
+   [Home and the tabs](#home-and-the-tabs)).
+   - **Home** shows what to study today from your study plan, your costliest leak with a button
+     to drill it, the mistakes due for review, your week in the Drill, a live session if one is
+     running, and every tab of the app with a line on what it's for.
    - **Drill** deals you spots from the solvers, preflop and postflop, and scores every
      decision by the EV it loses against the solution. It can play whole hands against your own
      solve, shows which situations cost you the most, and replays the hands you got wrong (see
@@ -56,7 +64,7 @@ It has three parts:
      range, why the solver plays it the way it does (value or bluff, the price, the folds a bet
      gets, the bet size), what your cards block, and how far your play was from the solver's in
      EV (see [Review coach](#review-coach)).
-   - **Study** browses the library like a solver: pick a spot and type any flop (or deal a
+   - **Library** browses the presolved spots like a solver: pick a spot and type any flop (or deal a
      random one) and it opens at once, in your suits, or shows the closest solved flop. The
      13×13 grid shows each hand class's action mix (or its EV or equity), you step through the
      action tree, and hovering a cell shows every combo's frequencies, EVs and equity. Each line
@@ -75,7 +83,7 @@ It has three parts:
      ranges, with the main changes written out (see [Stack depth](#stack-depth)).
    - **Simplify** turns the solver's play at one decision into a few rules you can use at the
      table (one bet size, and bet, check or mix by hand type), per board texture across every
-     solved flop, and shows how much EV the rules give up. The **Simple** tab in Study and the
+     solved flop, and shows how much EV the rules give up. The **Simple** tab in the Library and the
      Postflop solver does the same for the decision on screen (see
      [Simple strategies](#simple-strategies)).
    - **Cheat sheets** prints a preflop chart as two pages of simple grids, one action per hand,
@@ -98,7 +106,7 @@ It has three parts:
      [Node locking](#node-locking)), or make them play like a common **player type** such as a
      calling station or a nit everywhere (see [Player types](#player-types)), and solve again
      to find the best exploit, side by side with GTO. Needs the local server below.
-   - **Ranges** puts two ranges against each other on any board: equity, the equity
+   - **Range vs range** puts two ranges against each other on any board: equity, the equity
      distribution, the nut advantage, hand types, which turn or river cards help whom and which
      flop textures favor whom (see [Range vs range](#range-vs-range)).
    - **Multiway solver** solves three-way pots, the ones you see all the time in live and
@@ -130,13 +138,13 @@ python3 -m http.server 8000
 ```
 
 Any static file server works (the page fetches `data/`, so opening `index.html` directly from
-disk won't). You can also publish the `web/` folder with GitHub Pages. Study needs the local
+disk won't). You can also publish the `web/` folder with GitHub Pages. The Library needs the local
 server only to play turns and rivers hand by hand; the flops and the turn reports are static.
 
 ### On your phone
 
-The app works on a phone: the tabs are one row you swipe, wide tables scroll inside their
-panel, the Drill's **Next hand** button stays at the bottom of the screen once you've
+The app works on a phone: the groups and the open group's tabs are rows you swipe, wide
+tables scroll inside their panel, the Drill's **Next hand** button stays at the bottom of the screen once you've
 answered, and grids say "tap" instead of "hover". To open it on your phone, serve `web/` on
 your home network and open your computer's address from the phone:
 
@@ -148,7 +156,7 @@ python3 -m http.server 8000 --bind 0.0.0.0
 
 Or publish `web/` with GitHub Pages. Everything that doesn't solve works this way: the Drill's
 preflop and flop library spots, your imported hands and their review, Progress, Bankroll and
-the Ranges tab. pt-server only listens on 127.0.0.1, so the solver tabs and solving your hands
+Range vs range. pt-server only listens on 127.0.0.1, so the solver tabs and solving your hands
 after the flop stay on the computer it runs on. Your hands, drill history and bankroll are kept
 in each browser, so the phone has its own.
 
@@ -157,6 +165,35 @@ The web app's tests run with Node 22 or later, from the repo root:
 ```sh
 node --test "tests/*.test.mjs"
 ```
+
+## Home and the tabs
+
+The tabs are in five groups along the top of the page, with the open group's tabs in a row under
+them:
+
+| Group | Tabs | For |
+| --- | --- | --- |
+| **Play** | Drill, Play vs solver, Live | making decisions and getting graded on them |
+| **Study** | Library, Reports, Stack depth, Simplify, Cheat sheets, Range builder | learning how the solver plays |
+| **Solve** | Preflop, Postflop, Multiway, Range vs range | running the solvers on your own spots |
+| **Review** | Hands, Exploits, Opponents | the hands you played and the players you met |
+| **Track** | Progress, Plan, Bankroll, Variance | your results and your study over time |
+
+A group opens the tab you used last in it. Every tab has its own address (`#drill`,
+`#bankroll`, `#solver`), so the browser's Back button goes to the tab you were on before, a
+reload keeps you where you are, and you can bookmark a tab (on a phone, add it to your home
+screen). Opening the app without an address starts on **Home**:
+
+- **Today's study**: today's tasks from your [study plan](#study-plan) (drills in a
+  situation, reviews of your saved mistakes, something to read, the week's check), each with
+  how far it's got and a button to start it. Without a plan, a button makes one.
+- **Your top leak**: the situation that costs you the most, from your imported hands (in full)
+  and the Drill (at half weight), the same way the plan picks its situations, with buttons to
+  drill it and to read up on it. With too little of your own play it suggests a core spot.
+- The mistakes due for review, your last 7 days in the Drill against the 7 before, how many
+  hands you've imported, a live session if one is running, and how many days in a row you've
+  drilled.
+- **Everything in PokerTrainer**: every tab, by group, with a line on what it's for.
 
 ## Drill
 
@@ -204,7 +241,7 @@ facing a bet · vs Nit"), and clicking one drills against that type again.
 After each decision you get every action's solver frequency, EV and EV lost, the coach's
 explanation of why the solver plays your hand that way (see [Review coach](#review-coach)), how
 the solver plays every hand at that point, and a link to the same spot in the Preflop solver,
-Study or Postflop solver. A whole hand on your solve ends with the coach's review of each of
+Library or Postflop solver. A whole hand on your solve ends with the coach's review of each of
 your decisions, street by street. Keys 1 to 9 pick an action and Space goes on.
 
 - **Grades.** An action is **Correct** if the solver takes it at least 20% of the time with
@@ -313,7 +350,7 @@ The **Plan** tab turns your results into a week of practice.
   Each study day gets the mistakes due for review in the Drill (up to half the day), then drills
   on one of your situations in turn, and the first time a situation comes up, something to read
   about it: the chart in the Preflop solver, the simple rules in Simplify, or a turn and river
-  in Study. **Drill it** opens the Drill on exactly that situation.
+  in the Library. **Drill it** opens the Drill on exactly that situation.
 - **What's done** is counted from the Drill's log as you go: drills in the day's situation and
   reviews of saved mistakes. Reading is ticked by hand, and you can tick anything done.
 - **The progress check** compares each situation's Drill results since the plan started with
@@ -540,7 +577,7 @@ hands you were dealt into, so the stats are from your tables).
 
 ## Range vs range
 
-The Ranges tab compares two ranges on any board, without a solve. Pick a pot: a presolved spot,
+The Range vs range tab compares two ranges on any board, without a solve. Pick a pot: a presolved spot,
 a heads-up line of a preflop chart (BTN open BB call, BTN open BB 3-bet BTN call, CO open BTN
 call and more, in every chart), or type two ranges in solver syntax. Then type a board, deal a
 random flop, or add a turn and river. It shows:
@@ -709,7 +746,7 @@ you can see at a glance ("bet with a backdoor flush draw, otherwise check") or a
 ("bet half the time"). The **Rules** option picks fewer or more of those. Hands that the solver
 bets in a size you dropped bet the kept size instead, or check if that's worth more to them.
 
-**Simple tab.** In Study and the Postflop solver, the Simple tab above the grid shows each
+**Simple tab.** In the Library and the Postflop solver, the Simple tab above the grid shows each
 simple strategy with the EV it gives up, and recommends the simplest one within 1% of the pot
 (0.5% and 2% are options). The grid colors every hand by its rule, hovering a cell shows each
 combo's hand type, the solver's play and the rule's, and the hand type table shows how the
@@ -719,7 +756,7 @@ solver plays each type, the rule, and what it costs. **Copy rules** copies them 
 of rules for every solved flop, and one per board texture: monotone, paired, ace high, two or
 more broadways, connected, king to jack high and dry, ten high or lower and dry. Each texture's
 rules are made from the solver's play on all its flops, and scored on each one: the card shows
-the average and the worst flop, and **Each flop** opens any of them in Study.
+the average and the worst flop, and **Each flop** opens any of them in the Library.
 
 **What "gives up" means.** The solver exports every hand's EV for every action, so the loss is
 what each hand gets with the rule against what it gets with the solver's mix, weighted by how
@@ -758,7 +795,7 @@ from the solution library.
 - **C-bets by flop**: a heat map of the c-bet by board texture (high card, dry to wet, suits,
   pairs, straights) at each depth.
 - **One flop**: pick a flop to see the c-bet by hand type (nuts, overpair, top pair, other pairs,
-  draws, air) at each depth, and open the flop in Study.
+  draws, air) at each depth, and open the flop in the Library.
 - **Preflop by stack depth**: the bundled preflop charts side by side: how often each seat opens,
   and how often it continues (calls or raises) facing a raise, for each chart's depth.
 
@@ -996,7 +1033,7 @@ prints the tree size and memory, and `--iters`, `--accuracy`, `--check-every` an
 The library is every heads-up pot at a 6-max table that the 100bb preflop chart reaches the
 flop with: 15 single-raised pots, 15 3-bet pots and 18 4-bet pots, 92% of all flops. Each is
 solved on as many flops as the time spent building it allowed, the spots that matter most getting
-the most. `web/data/library/index.json` lists the spots and their solved flops; the Study tab
+the most. `web/data/library/index.json` lists the spots and their solved flops; the Library tab
 shows how many each one has.
 
 The library has two homes. `web/data/library/` in this branch is the copy the app ships with.
@@ -1129,7 +1166,7 @@ Then run the build script with `--spots <your id>`.
 | `GET /api/status` | | state, iteration, exploitability, time, memory, the finished solutions, the saved locks and the player type; while a type is set up before a solve, `phase` is `"profile"` and `phase_progress` goes from 0 to 1 |
 | `POST /api/stop` | | stops early and keeps the current strategy |
 | `POST /api/node` | `{history, solution}` | the node after `history`: a decision (strategy, EV and equity per combo, and the same decision in the other solution), a chance node (a summary for every card that can come), or terminal |
-| `POST /api/subgame` | `{spot, board, accuracy, max_iters, profile}`; a board of 4 or 5 cards; `profile` (optional) is `{player, profile}` as `/api/profile` | solves a turn or river spot while the request waits (the Study tab sends the ranges a library flop line leaves, combo by combo) and returns its `key`; the last 8 are kept. With a `profile`, that player plays the type and the solve is the best play against it, with GTO kept beside it (`compare` on its nodes), as the Play tab uses |
+| `POST /api/subgame` | `{spot, board, accuracy, max_iters, profile}`; a board of 4 or 5 cards; `profile` (optional) is `{player, profile}` as `/api/profile` | solves a turn or river spot while the request waits (the Library tab sends the ranges a library flop line leaves, combo by combo) and returns its `key`; the last 8 are kept. With a `profile`, that player plays the type and the solve is the best play against it, with GTO kept beside it (`compare` on its nodes), as the Play tab uses |
 | `POST /api/subgame/node` | `{key, history}` | a node of that solve, like `/api/node` |
 | `POST /api/coach` | `{history, solution}` | what the review coach needs at the decision after `history`: the decision as `/api/node` gives it, the other player's range there with each hand's equity (`other`), and how they answer each action (`answers`): their strategy per combo, each of your hands' equity against the ones that call, and `unsettled`, how much their hands lose on average against their own best play, as a share of the pot |
 | `POST /api/lock/preview` | `{history, solution, targets, hands, order}` | the strategy per combo a lock would set, and the frequencies before and after |

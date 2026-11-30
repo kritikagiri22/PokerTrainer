@@ -217,7 +217,7 @@ async function loadHandTypes() {
     <div class="dg-scroll"><table class="report dg-table"><thead><tr><th></th>${results.map(([d]) => `<th>${d}bb</th>`).join("")}</tr></thead>
     <tbody>${GROUPS.map((g) => `<tr><th>${esc(g.name)}</th>${results.map(([, x]) => cell(x, g)).join("")}</tr>`).join("")}
       <tr class="dg-total"><th>Whole range</th>${results.map(([, x]) => (x ? `<td class="dg-heat" style="--v:${Math.round(x.all * 100)}%">${pct(x.all)}</td>` : `<td class="dg-na">–</td>`)).join("")}</tr></tbody></table></div>
-    <p class="hint">How often the ${esc(aggName)} c-bets each kind of hand on this flop, and how much of their range it is. <button class="link" data-act="study">Open it in Study</button></p>`;
+    <p class="hint">How often the ${esc(aggName)} c-bets each kind of hand on this flop, and how much of their range it is. <button class="link" data-act="study">Open it in the Library</button></p>`;
 }
 
 /** The aggressor's c-bet on one flop by hand group: {all, groups: {id: {bet, share}}}. */

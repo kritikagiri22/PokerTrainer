@@ -66,6 +66,13 @@ async function all(store) {
 export const loadHands = () => all("hands");
 export const loadAnalyses = () => all("analysis");
 
+/** How many hands are stored, without reading them. */
+export async function countHands() {
+  const db = await openDb();
+  if (!db) return memory.hands.size;
+  return request(db.transaction("hands").objectStore("hands").count());
+}
+
 /** Saves hands that aren't stored yet. Returns how many were new. */
 export async function addHands(hands) {
   const db = await openDb();
