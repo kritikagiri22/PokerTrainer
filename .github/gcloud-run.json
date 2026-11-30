@@ -7,6 +7,6 @@
   "hours": 5,
   "machine_type": "n2d-standard-8",
   "zone": "us-central1-a",
-  "budget_usd": 65,
+  "budget_usd": 72,
   "price_per_hour": 0.15
 }
