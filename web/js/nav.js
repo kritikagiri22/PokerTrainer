@@ -9,6 +9,7 @@ export const VIEWS = {
   home: { label: "Home", name: "Home", desc: "Today's study, your top leak and everything else in one place." },
 
   drill: { label: "Drill", name: "Drill", desc: "Spots from the solvers, preflop and postflop, graded by the EV each decision loses." },
+  quiz: { label: "Daily quiz", name: "Daily quiz", desc: "Five spots a day where the solver plays a hand unlike most hands like it." },
   play: { label: "Play vs solver", name: "Play vs solver", desc: "Whole 6-max hands against the solver, from preflop to the river, graded as you go." },
   live: { label: "Live", name: "Live session", desc: "Log a live session and its hands from your phone, and look spots up at the table." },
 
@@ -37,7 +38,7 @@ export const VIEWS = {
 /** The groups along the top, each with its tabs in order. */
 export const GROUPS = [
   { id: "home", label: "Home", views: ["home"] },
-  { id: "play", label: "Play", desc: "Make decisions and get graded on them.", views: ["drill", "play", "live"] },
+  { id: "play", label: "Play", desc: "Make decisions and get graded on them.", views: ["drill", "quiz", "play", "live"] },
   { id: "study", label: "Study", desc: "Learn how the solver plays.", views: ["study", "reports", "depths", "simplify", "sheets", "builder"] },
   { id: "solve", label: "Solve", desc: "Run the solvers on your own spots.", views: ["pfsolver", "solver", "multiway", "ranges"] },
   { id: "review", label: "Review", desc: "Go over the hands you played and the players you met.", views: ["hands", "exploits", "opponents"] },
