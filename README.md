@@ -51,6 +51,11 @@ It has three parts:
    - **Reports** compares one decision (e.g. the c-bet after a check) across every solved flop,
      sortable by action frequency, equity and EV and filterable by texture, with averages that
      count every flop, so you can learn the patterns instead of memorizing single boards.
+     **By texture** aggregates that decision over all 1,755 flops (every flop up to suits, each
+     played as its closest solved flop and weighted by how often it comes up), grouped by high
+     card, dry to wet, suits, pairs or straights: each group's action mix, how often and how big
+     the bets are, equity and EV. **All spots** puts the preflop raiser's c-bet in every spot side
+     by side, by the same groups, as a heat map of how often they c-bet, how big, or their EV.
    - **Simplify** turns the solver's play at one decision into a few rules you can use at the
      table (one bet size, and bet, check or mix by hand type), per board texture across every
      solved flop, and shows how much EV the rules give up. The **Simple** tab in Study and the
