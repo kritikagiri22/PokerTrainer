@@ -49,7 +49,7 @@ export async function refreshVariance() {
   try {
     rows = await D.loadRows();
   } catch {}
-  const all = B.allSessions(data, B.handSessions(rows));
+  const all = B.allSessions(data, B.handSessions(rows), rows);
   const stakes = B.byStake(all);
   const cur = data.settings.cur || stakes[0]?.cur || "$";
   const roll = data.settings.start || data.moves.length ? B.bankrollSeries(all, data.moves, { start: data.settings.start, cur }).at(-1).value : null;
