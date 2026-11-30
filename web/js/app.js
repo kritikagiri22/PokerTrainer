@@ -10,10 +10,12 @@ import { initProgress, refreshProgress, addProgressPanel } from "./progressview.
 import { initHands, refreshHands, openHand, handsProgressPanel } from "./handsview.js";
 import { initBankroll, refreshBankroll } from "./bankrollview.js";
 import { initOpponents, refreshOpponents } from "./opponentsview.js";
+import { initPlan, refreshPlan } from "./planview.js";
 
 const views = {
   drill: document.getElementById("view-drill"),
   progress: document.getElementById("view-progress"),
+  plan: document.getElementById("view-plan"),
   hands: document.getElementById("view-hands"),
   bankroll: document.getElementById("view-bankroll"),
   opponents: document.getElementById("view-opponents"),
@@ -45,6 +47,7 @@ function show(name, { refresh = true } = {}) {
   if (refresh && name === "solver") return started[name].then(() => refreshSolver(views.solver));
   if (refresh && name === "drill") return started[name].then(() => refreshDrill());
   if (refresh && name === "progress") return started[name].then(() => refreshProgress());
+  if (refresh && name === "plan") return started[name].then(() => refreshPlan());
   if (refresh && name === "hands") return started[name].then(() => refreshHands());
   if (refresh && name === "bankroll") return started[name].then(() => refreshBankroll());
   if (refresh && name === "opponents") return started[name].then(() => refreshOpponents());
@@ -107,6 +110,7 @@ async function drill(spec) {
 }
 
 function start(name) {
+  if (name === "plan") return initPlan(views.plan, { onDrill: drill, onShow: (view) => show(view) });
   if (name === "study") return initStudy(views.study, { onOpenSolver: solveInSolver });
   if (name === "ranges") return initExplorer(views.ranges, { onOpenSolver: openSolverBoard });
   if (name === "solver") return initSolver(views.solver, { onDrill: drill });
