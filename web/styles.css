@@ -32,6 +32,10 @@
   --grade-1: #dfac35;
   --grade-2: #dc4c3c;
   --grade-3: #7b3fc4;
+  /* Hand strength behind a bet size (Opponents, Sizing tells): one hue, darker is stronger. */
+  --sz-strong: #1757ac;
+  --sz-medium: #338ced;
+  --sz-weak: #84b9f3;
   color-scheme: light;
 }
 
@@ -54,6 +58,9 @@
     --grade-1: #c4962a;
     --grade-2: #e0574a;
     --grade-3: #9a7af0;
+    --sz-strong: #9dc8f7;
+    --sz-medium: #338ced;
+    --sz-weak: #1757ac;
     color-scheme: dark;
   }
 }
@@ -1343,3 +1350,41 @@ i.tl-mark.beat, span.tl-mark.beat { background: var(--grade-3); clip-path: polyg
   table.tl-sessions td:first-child { white-space: normal; }
   .tl-phone { display: block; }
 }
+
+/* Sizing tells (Opponents tab) */
+.op-views { margin: 0 0 12px; }
+.opponents #op-body.op-tellsview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.op-tellsview .sz-intro, .op-tellsview .sz-players { grid-column: 1 / -1; }
+.op-tellsview .panel h3 { margin: 0 0 6px; }
+.op-tellsview .panel h4 { margin: 12px 0 4px; font-size: 13px; }
+.sz-intro p { margin: 4px 0; max-width: 80ch; }
+.sz-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; font-size: 12px; }
+.sz-legend span { display: inline-flex; align-items: baseline; gap: 6px; }
+.sz-legend i { width: 10px; height: 10px; border-radius: 2px; align-self: center; }
+.sz-legend small { color: var(--muted); }
+.sz-streets { margin: 8px 0 6px; }
+.sz-bar { display: flex; gap: 2px; min-width: 72px; height: 10px; }
+.sz-bar i { display: block; min-width: 3px; flex-basis: 0; }
+.sz-bar i:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.sz-bar i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+i.sz-strong { background: var(--sz-strong); }
+i.sz-medium { background: var(--sz-medium); }
+i.sz-weak { background: var(--sz-weak); }
+.sz-none { color: var(--muted); }
+table.sz-table, table.sz-river { width: 100%; }
+table.sz-table td:nth-child(2), table.sz-table th:nth-child(2), table.sz-table td:nth-child(n+4), table.sz-table th:nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.sz-table td:nth-child(3) { width: 45%; }
+table.sz-table small { color: var(--muted); }
+table.sz-table tr.na td { color: var(--muted); }
+table.sz-table tr.sz-sub th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding-top: 10px; }
+table.sz-river td:nth-child(n+2), table.sz-river th:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+table.sz-river tr.sz-total td { font-weight: 600; }
+.sz-tells { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px 24px; }
+.sz-tells > li { display: grid; gap: 4px; align-content: start; }
+.sz-who { display: flex; align-items: baseline; gap: 8px; }
+.sz-who small { color: var(--muted); font-size: 12px; }
+.sz-mark { color: var(--accent); }
+.sz-section { display: grid; gap: 6px; }
+.sz-section .sz-streets, .sz-section .sz-legend { margin: 0; }
+@media (max-width: 1100px) { .opponents #op-body.op-tellsview { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { table.sz-table td:nth-child(5), table.sz-table th:nth-child(5) { display: none; } }

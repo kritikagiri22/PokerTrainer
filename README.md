@@ -62,7 +62,9 @@ It has three parts:
      warns you at the table when a session breaks your stop-loss or time rules (see [Tilt](#tilt)).
    - **Opponents** profiles every player in your imported hands: VPIP, PFR, 3-bet, c-bets,
      folds to c-bets, aggression and showdowns, the player type each one plays like and what to
-     do against them (see [Opponents](#opponents)).
+     do against them, and their sizing tells: bet, raise and open sizes that give their hand
+     away, from the hands they showed down (see [Opponents](#opponents) and
+     [Sizing tells](#sizing-tells)).
    - **Exploits** turns the same lens on you: how you play every situation in your hands against
      GTO with the same hands on the same boards, your leaks ranked by how much an opponent who
      noticed them would win, how they'd attack each one, and your play as a player type the
@@ -674,7 +676,47 @@ hands you were dealt into, so the stats are from your tables).
   rests on and the range a regular shows.
 - **Practice**: drill the hands you played against them, or drill against their player type in
   the Drill (on the solve on the local server, scored against the best exploit).
+- **Bet sizes**: their sizing tells, if they have one, and what their bets of each size held
+  when they were shown down (see [Sizing tells](#sizing-tells)). Players with a tell are marked
+  in the list.
 - **Notes**: a note on each player and a player type of your own, saved in your browser.
+
+### Sizing tells
+
+**Opponents → Sizing tells** reads what bet sizes say about the hands behind them. Every bet
+after the flop is measured as a share of the pot, every raise as a multiple of the bet it raises
+and every open in big blinds, and when the hand was shown down it's matched with what the player
+had on that street: **strong** (top pair with a good kicker or better), **medium** (a weaker
+pair) or **weak** (a draw, ace high or nothing).
+
+- **Which hands count.** Another player's hand counts only when their bet was called and the
+  hand went to showdown. The caller sees the size but not the cards, so the called bets of one
+  size are a fair sample of all the bets of that size; a hand shown after everyone folded isn't
+  (players choose which ones to show). Flop and turn bets show fewer weak hands than were bet,
+  since a missed draw reaches showdown less often, so the river is the fairest street. All-in
+  bets are left out (the stack often sets their size), and so are opens after limpers or in a
+  straddled pot.
+- **A tell** needs two things: sizes that go with strength more than luck explains (a rank test
+  that compares strong hands with the rest within each street, so bigger river bets don't count
+  as a tell), and a side you can use: big bets that are rarely weak, small bets that are rarely
+  strong, or the reverse, at most half as often as the other sizes. A balanced player also bets
+  bigger with stronger hands, but keeps draws and bluffs in the big bets, so that isn't a tell.
+  The same goes for raises (a min-raise that's always strong) and opens (bigger with JJ or
+  better and AK, compared with the player's other opens from the same seat).
+- **River bluffs**: the hands with no pair in heads-up river bets, against the share that's
+  balanced for the size, size / (1 + 2 × size): a third of a pot-sized bet, a quarter of a half-pot
+  bet. "River bets are rarely bluffs" means fold your bluff catchers; "often bluffs" means call
+  wider.
+- **Clear or possible.** A read is clear when luck would give a result that far off fewer than 3
+  times in 1,000 (1 in 1,000 for river bluffs) and the share it rests on stays low even at the
+  high end of what it could be. A possible read (1 in 20 by luck, 1 in 100 for river bluffs)
+  could still be luck. Every player is tested, so expect the odd read on a player with no tell:
+  of 6,000 made-up players who size at random and bluff the river at the balanced share, about 1
+  in 70 got a possible read and 1 in 700 a clear one.
+- **The view**: the players with a tell, each read with what to do about it and the hands it rests
+  on; your player pool, with every size's hands by street and its river bluffs against the
+  balanced share; and **your own bets**, where every hand is known: what a player who saw all your
+  hands would learn about you, with how to fix it.
 
 ## Range vs range
 

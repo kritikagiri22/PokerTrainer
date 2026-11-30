@@ -27,7 +27,7 @@ export const VIEWS = {
 
   hands: { label: "Hands", name: "Hands", desc: "Import your hand histories and grade every decision you made." },
   exploits: { label: "Exploits", name: "Exploits", desc: "Your own leaks, ranked by what an opponent who noticed them would win." },
-  opponents: { label: "Opponents", name: "Opponents", desc: "Every player in your hands: stats, player type and how to beat them." },
+  opponents: { label: "Opponents", name: "Opponents", desc: "Every player in your hands: stats, player type, sizing tells and how to beat them." },
 
   progress: { label: "Progress", name: "Progress", desc: "Your Drill accuracy and EV lost over time, by situation." },
   plan: { label: "Plan", name: "Study plan", desc: "A study week built from your leaks, with a check of what got better." },
