@@ -96,22 +96,38 @@ jobs:
           echo "zone=$ZONE" >> "$GITHUB_OUTPUT"
           FALLBACK=$(cfg fallback_machine_type e2-standard-8)
           set +e
-          python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
-          while read -r SHARD SPOTS; do
-            # A spot VM, deleted rather than stopped when Google needs it back, and at most half an
-            # hour past its budget whatever happens. If the machine type is out of quota or
-            # capacity, the fallback type; if that fails too, the shard waits for the next run.
-            for T in "$TYPE" "$FALLBACK"; do
-              gcloud compute instances create "library-$RUN-$SHARD" --project "$PROJECT" --zone "$ZONE" \
-                --machine-type "$T" --provisioning-model SPOT --instance-termination-action DELETE \
-                --max-run-duration "$(python3 -c "print(int(($HOURS + 0.5) * 3600))")s" \
-                --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 30GB \
-                --service-account "$SA" --scopes cloud-platform --labels "library-run=$RUN" \
-                --metadata-from-file startup-script=scripts/gcloud/solve_vm.sh \
-                --metadata "^|^run=$RUN|bucket=$BUCKET|spots=$SPOTS|hours=$HOURS|max_flops=$MAX|repo=${{ github.repository }}|ref=${{ github.ref_name }}" \
-                < /dev/null && { echo "shard $SHARD on $T: $SPOTS"; break; }
-              echo "::warning::shard $SHARD didn't start on $T"
-            done
+          # With launch_wait_minutes, shards that couldn't start (the CPU quota is still taken by an
+          # earlier run's VMs, say) are tried again every 5 minutes until they start or time is up.
+          WAIT=$(cfg launch_wait_minutes 0)
+          DEADLINE=$(( $(date +%s) + WAIT * 60 ))
+          python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" > pending.txt
+          while :; do
+            : > still.txt
+            while read -r SHARD SPOTS; do
+              # A spot VM, deleted rather than stopped when Google needs it back, and at most half an
+              # hour past its budget whatever happens. If the machine type is out of quota or
+              # capacity, the fallback type; if that fails too, the shard is tried again later.
+              OK=
+              for T in "$TYPE" "$FALLBACK"; do
+                gcloud compute instances create "library-$RUN-$SHARD" --project "$PROJECT" --zone "$ZONE" \
+                  --machine-type "$T" --provisioning-model SPOT --instance-termination-action DELETE \
+                  --max-run-duration "$(python3 -c "print(int(($HOURS + 0.5) * 3600))")s" \
+                  --image-family ubuntu-2404-lts-amd64 --image-project ubuntu-os-cloud --boot-disk-size 30GB \
+                  --service-account "$SA" --scopes cloud-platform --labels "library-run=$RUN" \
+                  --metadata-from-file startup-script=scripts/gcloud/solve_vm.sh \
+                  --metadata "^|^run=$RUN|bucket=$BUCKET|spots=$SPOTS|hours=$HOURS|max_flops=$MAX|repo=${{ github.repository }}|ref=${{ github.ref_name }}" \
+                  < /dev/null > /dev/null 2> create.err && { echo "shard $SHARD on $T at $(date -u +%H:%M): $SPOTS"; OK=1; break; }
+                echo "shard $SHARD didn't start on $T: $(grep -m1 -i -E 'quota|error' create.err | cut -c1-160)"
+              done
+              [ -n "$OK" ] || echo "$SHARD $SPOTS" >> still.txt
+            done < pending.txt
+            mv still.txt pending.txt
+            [ -s pending.txt ] || break
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+              echo "::warning::$(wc -l < pending.txt) shards never started: $(cut -d' ' -f1 pending.txt | tr '\n' ' ')"
+              break
+            fi
+            sleep 300
           done
 
   # Run by hand (workflow_dispatch with collect = the run id, such as r46357865971) once a run's VMs
