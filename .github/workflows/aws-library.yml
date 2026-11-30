@@ -116,6 +116,11 @@ jobs:
           AMI=$(aws ec2 describe-images --owners 099720109477 --filters \
             "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" "Name=state,Values=available" \
             --query 'sort_by(Images, &CreationDate)[-1].ImageId' --output text)
+          # Spot VMs where the account allows them (market "spot"); AWS's new project accounts deny
+          # spot, so market "on-demand" there, and price_per_hour must then be the on-demand price.
+          MARKET=()
+          [ "$(cfg market spot)" = spot ] && MARKET=(--instance-market-options \
+            "{\"MarketType\":\"spot\",\"SpotOptions\":{\"MaxPrice\":\"$PRICE\",\"SpotInstanceType\":\"one-time\",\"InstanceInterruptionBehavior\":\"terminate\"}}")
           set +e
           python3 -c "import json; [print(s['shard'], s['spots']) for s in json.load(open('shards.json'))]" |
           while read -r SHARD SPOTS; do
@@ -128,7 +133,7 @@ jobs:
             # than price_per_hour. If a machine type has no capacity, the next one.
             for T in $TYPES; do
               aws ec2 run-instances --image-id "$AMI" --instance-type "$T" --count 1 \
-                --instance-market-options "{\"MarketType\":\"spot\",\"SpotOptions\":{\"MaxPrice\":\"$PRICE\",\"SpotInstanceType\":\"one-time\",\"InstanceInterruptionBehavior\":\"terminate\"}}" \
+                "${MARKET[@]}" \
                 --instance-initiated-shutdown-behavior terminate \
                 --iam-instance-profile "Name=$ROLE" \
                 --block-device-mappings '[{"DeviceName":"/dev/sda1","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
