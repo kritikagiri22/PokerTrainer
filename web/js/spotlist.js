@@ -47,7 +47,7 @@ export function depthPicker(depthSel, spotSel, spots, onSpot) {
   const label = depthSel.closest("label") || depthSel;
   label.style.display = depths.length < 2 ? "none" : "";
   const count = (d) => spots.filter((s) => (s.depth_bb ?? 100) === d).length;
-  depthSel.innerHTML = depths.map((d) => `<option value="${d}">${depthWords(d)} · ${count(d)} spots</option>`).join("");
+  depthSel.innerHTML = depths.map((d) => `<option value="${d}">${depthWords(d)} · ${count(d)} ${count(d) === 1 ? "spot" : "spots"}</option>`).join("");
   let depth = depths.includes(100) ? 100 : depths[0];
   const fill = () => {
     spotSel.innerHTML = spotOptions(spots.filter((s) => (s.depth_bb ?? 100) === depth));
