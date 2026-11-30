@@ -29,6 +29,10 @@ It has three parts:
      in your imported hands and the Drill, drills on them for each day you study, the mistakes
      due for review, and a check at the end of the week of what got better (see
      [Study plan](#study-plan)).
+   - **Live** is a phone screen for a live game: start a session, log the hands worth a look
+     between hands in a few taps, look a spot up (the chart's play for your hand preflop, the
+     library's on the flop), and review the hands after. Logged hands are graded in the Hands tab
+     like any import and the session goes to your Bankroll when you cash out (see [Live](#live)).
    - **Hands** imports your own hand histories (PokerStars, GGPoker) and grades every decision
      you made against the solver: preflop against the charts at once, and after the flop by
      solving the hand's flop on the local server. It lists your costliest hands and situations,
@@ -360,6 +364,45 @@ Hands are kept in your browser (IndexedDB), and importing the same file twice ad
 
 Your mistakes go to the Drill's **Your hands** source, and drilling them shows up on the
 Progress tab like any other drill.
+
+## Live
+
+The **Live** tab is for the table. It's laid out for a phone held in one hand, keeps everything in
+the browser (nothing needs the local server), and picks up where you left off if the page
+reloads mid-hand.
+
+- **The session.** Stakes, buy-in, players at the table (2 to 10), straddle and rake (as card rooms
+  take it: a share of the pot up to a cap, plus a promotion drop). The bar at the top shows the
+  time, your stack and your result. Rebuys and add-ons go in **Session**, and so does your chip
+  count now and then: most hands aren't logged, so the stack is only right when you set it.
+  **End session** saves it to the Bankroll (buy-ins, cash-out, length, hands, tags and a note).
+- **Logging a hand.** Tap your seat and your two cards, then the action: every bet and raise has
+  size buttons (opens in big blinds, 3-bets in times the raise, bets in shares of the pot) or
+  type an amount, **Folds to** skips the seats that folded, and **The rest fold** folds everyone
+  left who hadn't put money in. The rules check every tap (whose turn it is, the minimum raise,
+  all-ins and side pots), so a hand that couldn't have happened can't be saved. Then the board,
+  the cards shown at showdown (or just who won), names for the players you want on the Opponents
+  tab, tags and a note. **Undo** takes back the last tap. The button moves one seat after each
+  hand, so the next hand starts in the right seat.
+- **Right after you save**, the hand is graded against the preflop chart for its stack depth,
+  like an imported hand. It's in the Hands tab, where you can solve its
+  flop and drill your mistakes, and its result is added to your stack.
+- **Look up.** Preflop: your seat and the spot (first in, against an open, a 3-bet or a 4-bet)
+  color a 13×13 chart of how the chart plays every hand, and tapping a hand gives its exact mix
+  and EVs. The charts are six-handed, so the first seats at a full ring table use the UTG chart
+  (play a little tighter). Flop: the raiser, the caller, the pot and the flop, and your two
+  cards, show the library's play for your hand at your first decisions (first to act, after a
+  check, facing a bet) at the closest solved depth and flop. **Look up the flop** on a logged
+  hand fills it in for you.
+- **Hands** lists the session's hands with their grades, notes and tags; edit or delete one, and
+  **Send hands to your computer** shares or downloads them as a hand history file the Hands tab
+  on your computer imports (the phone's share sheet where there is one).
+
+Logged hands are written as hand histories in the PokerStars format with a `Live Hand` header,
+a `Note:`, `Tags:` and `Session:` line, and players named by their seat unless you named them;
+seat-named players are left off the Opponents tab. A live hand doesn't make a Bankroll session of
+its own: it's part of the session you logged it in, whose detail shows the hands, the graded
+decisions and the EV they lost.
 
 ## Bankroll
 

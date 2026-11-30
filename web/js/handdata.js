@@ -100,6 +100,25 @@ export async function importText(text) {
   return { read: hands.length, added, skipped };
 }
 
+/**
+ * Saves hand histories in place of the hands with the same keys (a live hand logged again after
+ * an edit), dropping their old analyses: {read, added, skipped}.
+ */
+export async function replaceText(text) {
+  const { hands, skipped } = parseHands(text);
+  if (hands.length) await store.deleteHands(hands.map((h) => h.key));
+  const added = hands.length ? await store.addHands(hands) : 0;
+  if (added || hands.length) changed();
+  return { read: hands.length, added, skipped, hands };
+}
+
+/** Deletes some of your hands, by key. */
+export async function removeHands(keys) {
+  if (!keys.length) return;
+  await store.deleteHands(keys);
+  changed();
+}
+
 export async function clearAll() {
   await store.clearHands();
   changed();

@@ -176,8 +176,9 @@ export function opponentStats(rows, { min = 1 } = {}) {
       continue;
     }
     const hero = facts.get(hand.hero);
+    const anon = new Set(hand.anon || []); // live players you didn't name aren't one person
     for (const [name, f] of facts) {
-      if (name === hand.hero) continue;
+      if (name === hand.hero || anon.has(name)) continue;
       const key = playerKey(hand.site, name);
       const p = players.get(key) || blank(key, hand.site, name);
       players.set(key, p);
