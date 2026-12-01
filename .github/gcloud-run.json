@@ -1,6 +1,6 @@
 {
   "about": "What .github/workflows/gcloud-library.yml solves on Google Cloud when this file changes. Same fields as library-run.json (scripts/plan_shards.py), plus where and on what. jobs is the number of VMs; launch_wait_minutes keeps trying shards that can't start yet (quota still in use) every 5 minutes for that long: keep jobs x the machine's CPUs inside the project's CPU quota for the region. Don't give a spot to Google Cloud and GitHub at the same time. Money: a run starts only if its most it could cost (jobs x (hours + 0.5) x price_per_hour, every VM running to its limit) plus the most every earlier run could have cost stays within budget_usd; the total is kept in the bucket's spent.json. price_per_hour is set above Google's spot price for the machine, so the real bill is lower.",
-  "run": "Google Cloud round 4: its 67 short-stack spots (rounds 2 and 3) from 200 up to 300 flops each, on 8 VMs",
+  "run": "Google Cloud round 5 (the last one the $72 credit covers): its 67 short-stack spots from 300 up to 400 flops each, on 8 VMs",
   "spots": [
     "bb_vs_btn_3bp_40bb",
     "bb_vs_btn_3bp_80bb",
@@ -70,7 +70,7 @@
     "utg_vs_sb_srp_60bb",
     "utg_vs_sb_srp_80bb"
   ],
-  "max_flops": 300,
+  "max_flops": 400,
   "jobs": 8,
   "hours": 8,
   "machine_type": "n2d-standard-8",
