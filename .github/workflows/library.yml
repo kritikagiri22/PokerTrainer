@@ -7,6 +7,10 @@
 # Every night it also runs .github/library-nightly.json from the default branch: a time budget
 # over every spot, split across depths by how often each is played, so the library keeps growing
 # toward the spots that matter most (and re-solves files a changed chart or tree made out of date).
+#
+# A fork can lend its own machines: it reads and pushes library-data in poshakpathak/PokerTrainer
+# with a LIBRARY_PUSH_TOKEN secret (a fine-grained token with Contents read and write on that repo
+# only). Give a fork's library-run.json different spots from the runs here. Forks skip the nightly.
 name: Library
 
 on:
@@ -19,6 +23,7 @@ on:
 
 env:
   RUN_FILE: ${{ github.event_name == 'schedule' && '.github/library-nightly.json' || '.github/library-run.json' }}
+  LIBRARY_REPO: poshakpathak/PokerTrainer
 
 permissions:
   contents: write
@@ -32,6 +37,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.event_name != 'schedule' || github.repository == 'poshakpathak/PokerTrainer'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -39,6 +45,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
+          repository: ${{ env.LIBRARY_REPO }}
+          token: ${{ secrets.LIBRARY_PUSH_TOKEN || github.token }}
           ref: library-data
           path: data
           fetch-depth: 1
@@ -75,6 +83,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
+          repository: ${{ env.LIBRARY_REPO }}
+          token: ${{ secrets.LIBRARY_PUSH_TOKEN || github.token }}
           ref: library-data
           path: data
           fetch-depth: 1
@@ -100,6 +110,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
+          repository: ${{ env.LIBRARY_REPO }}
+          token: ${{ secrets.LIBRARY_PUSH_TOKEN || github.token }}
           ref: library-data
           path: data
           fetch-depth: 1
