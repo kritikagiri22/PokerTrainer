@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.repository == 'poshakpathak/PokerTrainer'  # forks lend machines to the library only
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}

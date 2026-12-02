@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   start:
-    if: github.event.inputs.collect == ''
+    if: github.repository == 'poshakpathak/PokerTrainer' && github.event.inputs.collect == ''
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.start.outputs.run }}
@@ -134,7 +134,7 @@ jobs:
   # are gone, rather than after the start job: a job waiting on the VMs would hold a GitHub runner for
   # hours that the library workflow could be solving on.
   collect:
-    if: github.event.inputs.collect != ''
+    if: github.repository == 'poshakpathak/PokerTrainer' && github.event.inputs.collect != ''
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:

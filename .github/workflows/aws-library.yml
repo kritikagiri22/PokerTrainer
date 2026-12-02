@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   start:
-    if: github.event.inputs.collect == '' && github.event.inputs.probe == ''
+    if: github.repository == 'poshakpathak/PokerTrainer' && github.event.inputs.collect == '' && github.event.inputs.probe == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -158,7 +158,7 @@ jobs:
           [ "$STARTED" -gt 0 ] || { echo "::error::No VM started"; exit 1; }
 
   probe:
-    if: github.event.inputs.probe != ''
+    if: github.repository == 'poshakpathak/PokerTrainer' && github.event.inputs.probe != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -188,7 +188,7 @@ jobs:
           done
 
   collect:
-    if: github.event.inputs.collect != ''
+    if: github.repository == 'poshakpathak/PokerTrainer' && github.event.inputs.collect != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
