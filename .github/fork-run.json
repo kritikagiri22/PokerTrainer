@@ -1,0 +1,7 @@
+{
+  "run": "Fork machines: nothing yet",
+  "spots": [],
+  "max_flops": 25,
+  "jobs": 20,
+  "hours": 5
+}

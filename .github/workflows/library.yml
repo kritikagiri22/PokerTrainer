@@ -10,7 +10,10 @@
 #
 # A fork can lend its own machines: it reads and pushes library-data in poshakpathak/PokerTrainer
 # with a LIBRARY_PUSH_TOKEN secret (a fine-grained token with Contents read and write on that repo
-# only). Give a fork's library-run.json different spots from the runs here. Forks skip the nightly.
+# only). A fork takes its orders from .github/fork-run.json on this repo's library-build branch,
+# so the fork needs no changes of its own: make library-build the fork's default branch and turn
+# on its scheduled workflows, and it checks every hour, starting the next run when the last one
+# ends. Give fork-run.json different spots from the runs here. Forks skip the nightly.
 name: Library
 
 on:
@@ -19,25 +22,28 @@ on:
     paths: [".github/library-run.json"]
   schedule:
     - cron: "0 8 * * *"  # 2 AM in Chicago
+    - cron: "23 * * * *"  # hourly, forks only (see above)
   workflow_dispatch:
 
 env:
-  RUN_FILE: ${{ github.event_name == 'schedule' && '.github/library-nightly.json' || '.github/library-run.json' }}
   LIBRARY_REPO: poshakpathak/PokerTrainer
+  IS_FORK: ${{ github.repository != 'poshakpathak/PokerTrainer' }}
+  RUN_FILE: ${{ github.repository != 'poshakpathak/PokerTrainer' && '.github/fork-run.json' || github.event_name == 'schedule' && '.github/library-nightly.json' || '.github/library-run.json' }}
 
 permissions:
   contents: write
 
 # Runs pushed from library-run.json each get their own group, so a new run starts on the free
 # machines while an earlier one finishes (give them different spots). The nightly build waits for
-# the one before it.
+# the one before it, and so does every run in a fork.
 concurrency:
-  group: ${{ github.event_name == 'push' && format('library-{0}', github.sha) || 'library' }}
+  group: ${{ github.event_name == 'push' && github.repository == 'poshakpathak/PokerTrainer' && format('library-{0}', github.sha) || 'library' }}
   cancel-in-progress: false
 
 jobs:
   plan:
-    if: github.event_name != 'schedule' || github.repository == 'poshakpathak/PokerTrainer'
+    # Here only the 2 AM schedule is the nightly; the hourly one is for forks.
+    if: github.repository != 'poshakpathak/PokerTrainer' || github.event_name != 'schedule' || github.event.schedule == '0 8 * * *'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -66,6 +72,9 @@ jobs:
           name: pt-solver
           path: solver/target/release/pt-solver
           retention-days: 1
+      - name: Fetch the fork's orders
+        if: env.IS_FORK == 'true'
+        run: curl -fsSL "https://raw.githubusercontent.com/$LIBRARY_REPO/library-build/.github/fork-run.json" -o "$RUN_FILE"
       - name: Split the spots across machines
         id: plan
         run: echo "matrix=$(python3 scripts/plan_shards.py --run "$RUN_FILE" --library data)" >> "$GITHUB_OUTPUT"
@@ -93,6 +102,9 @@ jobs:
           name: pt-solver
           path: solver/target/release
       - run: chmod +x solver/target/release/pt-solver
+      - name: Fetch the fork's orders
+        if: env.IS_FORK == 'true'
+        run: curl -fsSL "https://raw.githubusercontent.com/$LIBRARY_REPO/library-build/.github/fork-run.json" -o "$RUN_FILE"
       - name: Solve
         run: |
           MAX=$(python3 -c "import json; print(json.load(open('$RUN_FILE')).get('max_flops') or '')")
@@ -104,7 +116,7 @@ jobs:
 
   index:
     needs: [plan, solve]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
