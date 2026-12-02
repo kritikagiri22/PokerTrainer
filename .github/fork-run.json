@@ -1,7 +1,25 @@
 {
-  "run": "Fork machines: nothing yet",
-  "spots": [],
-  "max_flops": 25,
-  "jobs": 20,
+  "run": "Fork machines: 17 short-stack spots from 500 up to 700 flops each",
+  "spots": [
+    "bb_vs_btn_4bp_80bb",
+    "bb_vs_hj_3bp_80bb",
+    "btn_vs_bb_srp_40bb",
+    "btn_vs_co_3bp_40bb",
+    "btn_vs_sb_srp_80bb",
+    "co_vs_bb_srp_60bb",
+    "co_vs_sb_srp_60bb",
+    "hj_vs_bb_srp_40bb",
+    "hj_vs_btn_4bp_60bb",
+    "hj_vs_co_4bp_80bb",
+    "hj_vs_co_srp_80bb",
+    "hj_vs_sb_srp_60bb",
+    "hj_vs_utg_3bp_60bb",
+    "sb_vs_utg_3bp_40bb",
+    "utg_vs_btn_4bp_80bb",
+    "utg_vs_btn_srp_80bb",
+    "utg_vs_sb_srp_40bb"
+  ],
+  "max_flops": 700,
+  "jobs": 17,
   "hours": 5
 }
