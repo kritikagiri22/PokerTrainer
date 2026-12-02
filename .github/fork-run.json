@@ -1,5 +1,5 @@
 {
-  "run": "Fork machines: 17 short-stack spots from 500 up to 700 flops each",
+  "run": "Fork machines: 17 short-stack spots up to 1,000 flops each",
   "spots": [
     "bb_vs_btn_4bp_80bb",
     "bb_vs_hj_3bp_80bb",
@@ -19,7 +19,7 @@
     "utg_vs_btn_srp_80bb",
     "utg_vs_sb_srp_40bb"
   ],
-  "max_flops": 700,
+  "max_flops": 1000,
   "jobs": 17,
   "hours": 5
 }
