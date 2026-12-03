@@ -1,26 +1,21 @@
 {
   "about": "What .github/workflows/library.yml solves when this file changes. See scripts/plan_shards.py.",
-  "run": "Spare machine: the 17 short-stack spots finished at 1,000 flops, toward all 1,755 (ends before round 17)",
+  "run": "Deep stacks, round 17: the 12 slowest spots, one machine each, up to 450 flops",
   "spots": [
-    "bb_vs_btn_4bp_80bb",
-    "bb_vs_hj_3bp_80bb",
-    "btn_vs_bb_srp_40bb",
-    "btn_vs_co_3bp_40bb",
-    "btn_vs_sb_srp_80bb",
-    "co_vs_bb_srp_60bb",
-    "co_vs_sb_srp_60bb",
-    "hj_vs_bb_srp_40bb",
-    "hj_vs_btn_4bp_60bb",
-    "hj_vs_co_4bp_80bb",
-    "hj_vs_co_srp_80bb",
-    "hj_vs_sb_srp_60bb",
-    "hj_vs_utg_3bp_60bb",
-    "sb_vs_utg_3bp_40bb",
-    "utg_vs_btn_4bp_80bb",
-    "utg_vs_btn_srp_80bb",
-    "utg_vs_sb_srp_40bb"
+    "utg_vs_hj_srp_260bb",
+    "hj_vs_co_srp_200bb",
+    "hj_vs_btn_srp_260bb",
+    "hj_vs_co_srp_260bb",
+    "utg_vs_co_srp_260bb",
+    "btn_vs_sb_srp_260bb",
+    "co_vs_btn_srp_150bb",
+    "utg_vs_btn_srp_260bb",
+    "co_vs_sb_srp_150bb",
+    "co_vs_btn_srp_200bb",
+    "hj_vs_bb_srp_150bb",
+    "sb_vs_utg_3bp_260bb"
   ],
-  "max_flops": 1755,
-  "jobs": 1,
-  "hours": 3.8
+  "max_flops": 450,
+  "jobs": 12,
+  "hours": 5
 }
