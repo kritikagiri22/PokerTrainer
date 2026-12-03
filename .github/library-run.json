@@ -1,12 +1,21 @@
 {
   "about": "What .github/workflows/library.yml solves when this file changes. See scripts/plan_shards.py.",
-  "run": "100bb 4-bet pots still behind, up to 400 flops on one machine (ends before the AWS collects)",
+  "run": "Deep stacks, round 16: the 12 slowest spots, one machine each, up to 400 flops",
   "spots": [
-    "bb_vs_btn_4bp",
-    "sb_vs_btn_4bp",
-    "utg_vs_bb_4bp"
+    "utg_vs_hj_srp_260bb",
+    "hj_vs_co_srp_260bb",
+    "utg_vs_co_srp_260bb",
+    "hj_vs_co_srp_200bb",
+    "hj_vs_co_srp_150bb",
+    "utg_vs_hj_srp_200bb",
+    "hj_vs_btn_srp_200bb",
+    "utg_vs_btn_srp_150bb",
+    "co_vs_btn_srp_260bb",
+    "co_vs_btn_srp_200bb",
+    "utg_vs_btn_srp_200bb",
+    "btn_vs_sb_srp_150bb"
   ],
   "max_flops": 400,
-  "jobs": 1,
-  "hours": 3.5
+  "jobs": 12,
+  "hours": 5
 }
