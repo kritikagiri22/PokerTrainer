@@ -1,26 +1,22 @@
 {
   "about": "What .github/workflows/library.yml solves when this file changes. See scripts/plan_shards.py.",
-  "run": "Spare machine: the 17 short-stack spots finished at 1,000 flops, toward all 1,755 (ends before the AWS collects)",
+  "run": "100bb single-raised, round 18: the 13 spots under 1,000 flops, up to 1,000 on 4 machines",
   "spots": [
-    "bb_vs_btn_4bp_80bb",
-    "bb_vs_hj_3bp_80bb",
-    "btn_vs_bb_srp_40bb",
-    "btn_vs_co_3bp_40bb",
-    "btn_vs_sb_srp_80bb",
-    "co_vs_bb_srp_60bb",
-    "co_vs_sb_srp_60bb",
-    "hj_vs_bb_srp_40bb",
-    "hj_vs_btn_4bp_60bb",
-    "hj_vs_co_4bp_80bb",
-    "hj_vs_co_srp_80bb",
-    "hj_vs_sb_srp_60bb",
-    "hj_vs_utg_3bp_60bb",
-    "sb_vs_utg_3bp_40bb",
-    "utg_vs_btn_4bp_80bb",
-    "utg_vs_btn_srp_80bb",
-    "utg_vs_sb_srp_40bb"
+    "btn_vs_sb_srp",
+    "co_vs_btn_srp",
+    "co_vs_sb_srp",
+    "hj_vs_bb_srp",
+    "hj_vs_btn_srp",
+    "hj_vs_co_srp",
+    "hj_vs_sb_srp",
+    "sb_vs_bb_srp",
+    "utg_vs_bb_srp",
+    "utg_vs_btn_srp",
+    "utg_vs_co_srp",
+    "utg_vs_hj_srp",
+    "utg_vs_sb_srp"
   ],
-  "max_flops": 1755,
-  "jobs": 1,
-  "hours": 3
+  "max_flops": 1000,
+  "jobs": 4,
+  "hours": 5
 }
