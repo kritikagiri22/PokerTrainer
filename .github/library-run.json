@@ -1,24 +1,20 @@
 {
   "about": "What .github/workflows/library.yml solves when this file changes. See scripts/plan_shards.py.",
-  "run": "100bb single-raised pots up to 1,300 flops on one GitHub machine",
+  "run": "100bb single-raised, round 15: the 11 spots still under 400 flops, up to 250 on 6 machines",
   "spots": [
-    "btn_vs_bb_srp",
     "btn_vs_sb_srp",
-    "co_vs_bb_srp",
     "co_vs_btn_srp",
     "co_vs_sb_srp",
-    "hj_vs_bb_srp",
     "hj_vs_btn_srp",
     "hj_vs_co_srp",
     "hj_vs_sb_srp",
     "sb_vs_bb_srp",
-    "utg_vs_bb_srp",
     "utg_vs_btn_srp",
     "utg_vs_co_srp",
     "utg_vs_hj_srp",
     "utg_vs_sb_srp"
   ],
-  "max_flops": 1300,
-  "jobs": 1,
+  "max_flops": 250,
+  "jobs": 6,
   "hours": 5
 }
