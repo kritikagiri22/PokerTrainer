@@ -116,7 +116,8 @@ jobs:
 
   index:
     needs: [plan, solve]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '[]'
+    # Forks skip it: their machines would sit idle while it runs, and the next upstream run rewrites it.
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '[]' && github.repository == 'poshakpathak/PokerTrainer'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
