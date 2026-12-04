@@ -1,13 +1,12 @@
 {
   "about": "What .github/workflows/aws-library.yml solves on AWS when this file changes. Same fields as library-run.json (scripts/plan_shards.py), plus where and on what. jobs is the number of VMs (8 cores each): keep jobs x 8 (plus any VMs still running) inside the account's vCPU quota (64 on-demand in us-east-2 since 2026-11-30). hours can go past GitHub's 6-hour limit, since the files are collected by hand afterwards. Don't give a spot to AWS and GitHub or Google Cloud at the same time. Money: a run starts only if the most it could cost (jobs x (hours + 0.5) x price_per_hour) plus every earlier run stays within budget_usd; collecting a run books what it really ran. price_per_hour is also the highest spot price the VMs accept; with market \"on-demand\" (the account denies spot) it must be at least the on-demand price of every machine type listed.",
-  "run": "AWS part 30: SB vs BB single-raised at 150, 200 and 260bb, one VM each, toward all flops",
+  "run": "AWS part 31: two slow deep spots, one VM each, toward all flops",
   "spots": [
-    "sb_vs_bb_srp_150bb",
-    "sb_vs_bb_srp_200bb",
-    "sb_vs_bb_srp_260bb"
+    "co_vs_btn_srp_150bb",
+    "btn_vs_sb_srp_260bb"
   ],
   "max_flops": 1755,
-  "jobs": 3,
+  "jobs": 2,
   "hours": 8,
   "region": "us-east-2",
   "machine_types": "c6a.2xlarge c6i.2xlarge m6a.2xlarge",
